@@ -48,6 +48,12 @@ target_include_directories(verovio SYSTEM PUBLIC
 target_compile_definitions(verovio PUBLIC RESOURCE_DIR="${vrv}/data" NO_DARMS_SUPPORT NO_HUMDRUM_SUPPORT NO_PAE_SUPPORT USE_PAE_OLD_PARSER
     NO_ABC_SUPPORT NO_GABC_SUPPORT NO_EDIT_SUPPORT NO_RUNTIME BROTLI_STATIC)
 target_compile_options(verovio PRIVATE -w)
+if(WIN32)
+    target_include_directories(verovio SYSTEM PRIVATE "${vrv}/include/win32")   # dirent and time, which Windows lacks
+endif()
+if(MSVC)
+    target_compile_options(verovio PRIVATE /bigobj)                              # some of its files have too many sections
+endif()
 set_source_files_properties("${vrv}/external/harfbuzz/src/verovio-harfbuzz.cc" PROPERTIES
     COMPILE_DEFINITIONS "HB_LEAN;HB_MINI;HB_OPTIMIZE_SIZE_MORE;HB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\"")
 set_target_properties(verovio PROPERTIES CXX_SCAN_FOR_MODULES OFF   # no modules in there: saves one scan per file

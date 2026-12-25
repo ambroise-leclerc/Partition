@@ -1,0 +1,30 @@
+# cppmcache (https://github.com/ambroise-leclerc/cppmcache): the compiler cache, which understands named modules.
+#   -DPARTITION_CPPMCACHE=<path>   explicit binary
+#   -DPARTITION_CPPMCACHE=OFF      build without a cache
+set(PARTITION_CPPMCACHE "" CACHE STRING "Path of the cppmcache binary, empty to search for it, OFF to disable")
+set(PARTITION_CPPMCACHE_PROGRAM "")
+if(NOT PARTITION_CPPMCACHE STREQUAL "OFF")
+    if(PARTITION_CPPMCACHE)
+        if(NOT EXISTS "${PARTITION_CPPMCACHE}")
+            message(FATAL_ERROR "Partition: PARTITION_CPPMCACHE names no file: ${PARTITION_CPPMCACHE}")
+        endif()
+        set(PARTITION_CPPMCACHE_PROGRAM "${PARTITION_CPPMCACHE}")
+    else()
+        find_program(PARTITION_CPPMCACHE_FOUND cppmcache
+            HINTS "$ENV{HOME}/.local/bin" "${CMAKE_CURRENT_SOURCE_DIR}/../cppmcache/build-clang")
+        if(PARTITION_CPPMCACHE_FOUND)
+            set(PARTITION_CPPMCACHE_PROGRAM "${PARTITION_CPPMCACHE_FOUND}")
+        endif()
+    endif()
+endif()
+if(PARTITION_CPPMCACHE_PROGRAM)
+    message(STATUS "Partition: compiler cache ${PARTITION_CPPMCACHE_PROGRAM}")
+else()
+    message(STATUS "Partition: building without cppmcache (see README.md to install it)")
+endif()
+
+function(partition_enable_cache)
+    if(PARTITION_CPPMCACHE_PROGRAM)
+        set_property(TARGET ${ARGN} PROPERTY CXX_COMPILER_LAUNCHER "${PARTITION_CPPMCACHE_PROGRAM}")
+    endif()
+endfunction()

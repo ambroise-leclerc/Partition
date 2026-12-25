@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "name": "partition",
+  "version": "0.1.0",
+  "dependencies": {
+    "typescript": "5.9.3"
+  },
+  "entries": {
+    "main": "ui/main.ts"
+  },
+  "providers": {
+    "PartitionUI": {
+      "entry": "main",
+      "output": "generated/PartitionUI.hpp"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+    "version": 6,
+    "configurePresets": [
+        {
+            "name": "mac",
+            "displayName": "macOS, Homebrew Clang (named modules)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_C_COMPILER": "/opt/homebrew/opt/llvm/bin/clang",
+                "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++"
+            }
+        }
+    ],
+    "buildPresets": [{"name": "mac", "configurePreset": "mac"}],
+    "testPresets": [{"name": "mac", "configurePreset": "mac", "output": {"outputOnFailure": true}}]
+}

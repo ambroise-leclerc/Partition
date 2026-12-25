@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partition : apprendre le piano, avec une partition qui vous suit</title>
+<meta name="description" content="Application libre pour macOS : branchez votre piano en USB, jouez Für Elise, et voyez chaque note s'écrire sur la partition.">
+<link rel="canonical" href="https://ambroise-leclerc.github.io/Partition/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Partition">
+<meta property="og:description" content="Jouez la première note, la partition vous suit. Application libre pour macOS.">
+<meta property="og:url" content="https://ambroise-leclerc.github.io/Partition/">
+<meta property="og:image" content="https://ambroise-leclerc.github.io/Partition/images/apercu.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312161c'/%3E%3Cpath d='M5 8h6.500v17H5zM12.750 8h6.500v17h-6.500zM20.500 8H27v17h-6.500z' fill='%23fbfaf6'/%3E%3Cpath d='M9.500 8h4.500v10H9.500zM18 8h4.500v10H18z' fill='%2312161c'/%3E%3Cpath d='M5 6h22v2H5z' fill='%23a02f3f'/%3E%3C/svg%3E">
+<style>
+:root {
+    --paper: #fbfaf6; --shade: #f1eee5; --rule: #d9d4c6; --print: #1d1b18; --faded: #625d53;
+    --ground: #12161c; --raised: #1a2029; --line: #2d3541; --ink: #e8eaed; --soft: #a3adba; --felt: #8a2838;
+    --right: #2468c8; --left: #c65d00; --ok: #137a57; --wrong: #a8126f;
+    --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+    color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--print); font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2 { font-family: var(--serif); font-weight: 600; line-height: 1.12; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+h2 { font-size: clamp(1.7rem, 1.2rem + 1.8vw, 2.5rem); }
+p { margin: 0; text-wrap: pretty; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--right); outline-offset: 3px; border-radius: 4px; }
+img { display: block; max-width: 100%; height: auto; }
+.wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+
+.top { display: flex; justify-content: space-between; align-items: baseline; padding: 18px 0 0; }
+.top strong { font: 600 1.15rem var(--serif); }
+.top nav { display: flex; gap: 22px; font-size: .95rem; }
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 56px; align-items: end; padding: 22px 0 4px; }
+.intro h1 { font-size: clamp(2rem, 1.2rem + 2.2vw, 2.9rem); }
+.intro p { color: var(--faded); max-width: 54ch; font-size: 1rem; }
+
+/* The opening of the piece, to be played. */
+.sheet { position: relative; overflow-x: auto; scrollbar-width: none; }
+.sheet::-webkit-scrollbar { display: none; }
+.sheet > div { position: relative; width: max-content; margin-inline: auto; padding-inline: 20px; }
+.sheet svg { display: block; }
+.sheet .note { transition: fill .15s, color .15s; }
+.sheet .ok { fill: #1ba37a; color: #1ba37a; }
+.sheet .now.r { fill: var(--right); color: var(--right); }
+.sheet .now.l { fill: var(--left); color: var(--left); }
+.head { position: absolute; top: 26px; height: 178px; width: 16px; margin-left: -8px; left: 0; background: linear-gradient(90deg, transparent 7px, var(--felt) 7px 9px, transparent 9px), #8a283822; pointer-events: none; }
+.cross { position: absolute; width: 12px; height: 12px; margin: -6px; pointer-events: none; }
+.cross::before, .cross::after { content: ''; position: absolute; inset: 5px 0; background: var(--wrong); transform: rotate(45deg); }
+.cross::after { transform: rotate(-45deg); }
+.bar { background: var(--ground); color: var(--ink); }
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 0; min-height: 64px; }
+.say { flex: 1 1 320px; font-size: 1rem; }
+.say b { color: #7db5ff; }
+.bar button { font: inherit; font-size: .95rem; color: var(--ink); background: #2a323e; border: 0; border-radius: 8px; padding: 8px 16px; min-height: 40px; cursor: pointer; }
+.bar button:hover { background: #36404e; }
+.bar button.main { background: var(--paper); color: var(--print); font-weight: 600; }
+.bar button.main:hover { background: #fff; }
+canvas { display: block; width: 100%; height: 320px; background: var(--ground); touch-action: manipulation; cursor: pointer; -webkit-user-select: none; user-select: none; }
+
+section { padding: 88px 0; }
+.lead { max-width: 60ch; margin-top: 16px; color: var(--faded); }
+.shot { margin: 40px 0 0; }
+.shot img { border-radius: 10px; box-shadow: 0 1px 2px #0003, 0 24px 60px -20px #0006; width: 100%; }
+figcaption { margin-top: 14px; font-size: .92rem; color: var(--faded); max-width: 70ch; }
+.shade { background: var(--shade); }
+
+.modes { margin: 40px 0 0; border-top: 1px solid var(--print); }
+.modes > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 4px 32px; padding: 20px 0; border-bottom: 1px solid var(--rule); }
+.modes dt { font: 600 1.35rem/1.3 var(--serif); }
+.modes dd { margin: 0; max-width: 62ch; }
+.marks { display: flex; flex-wrap: wrap; gap: 14px 34px; margin: 32px 0 0; padding: 0; list-style: none; }
+.marks li { display: flex; align-items: center; gap: 10px; }
+.marks svg { width: 34px; height: 26px; flex: none; }
+
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 48px 64px; align-items: start; }
+.pair .shot { margin: 6px 0 0; }
+.stages { margin: 26px 0 0; padding: 0; list-style: none; counter-reset: s; }
+.stages li { counter-increment: s; display: flex; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.stages li::before { content: counter(s); font: 600 1rem/1.7 var(--serif); width: 1.2em; color: var(--felt); }
+.after { margin-top: 22px; color: var(--faded); }
+
+table { width: 100%; border-collapse: collapse; margin-top: 36px; }
+th, td { text-align: left; vertical-align: top; padding: 16px 28px 16px 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; font-size: .95rem; border-color: var(--print); }
+td:last-child, th:last-child { padding-right: 0; }
+td { width: 33.3%; }
+
+.dark { background: var(--ground); color: var(--ink); }
+.dark .lead, .dark li { color: var(--soft); }
+.dark :focus-visible { outline-color: #7db5ff; }
+pre { margin: 28px 0 0; padding: 20px 22px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font: .95rem/1.75 ui-monospace, 'SF Mono', Menlo, monospace; }
+.dark ul { padding-left: 1.1em; margin: 0; }
+.dark li + li { margin-top: 10px; }
+.go { display: inline-block; margin-top: 28px; background: var(--paper); color: var(--print); padding: 11px 20px; border-radius: 8px; font-weight: 600; text-decoration: none; }
+.go:hover { background: #fff; }
+footer { background: var(--ground); color: var(--soft); border-top: 1px solid var(--line); font-size: .92rem; }
+footer .wrap { padding: 28px 0 44px; display: grid; gap: 8px; }
+
+@media (max-width: 820px) {
+    .intro, .pair { grid-template-columns: minmax(0, 1fr); }
+    .intro { padding-top: 20px; }
+    section { padding: 60px 0; }
+    canvas { height: 270px; }
+    .modes > div { grid-template-columns: minmax(0, 1fr); }
+    table, tbody, tr, td { display: block; width: auto; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    tr { padding: 18px 0; border-bottom: 1px solid var(--rule); }
+    td { border: 0; padding: 4px 0; }
+    td::before { content: attr(data-label); display: block; font-size: .85rem; font-weight: 600; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet .note { transition: none; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+    <div class="top"><strong>Partition</strong><nav><a href="#construire">Construire</a><a href="https://github.com/ambroise-leclerc/Partition">Code source</a></nav></div>
+    <div class="intro">
+        <h1>Jouez la première note, la partition vous suit.</h1>
+        <p>Partition est une application libre pour macOS. Elle écoute le piano branché en USB et écrit sur la portée ce que vous jouez. Voici le début de Für Elise : essayez la main droite, la page joue la gauche.</p>
+    </div>
+</header>
+
+<div class="sheet" id="sheet" tabindex="-1"><div>
+<svg role="img" aria-label="Les neuf premières mesures de Für Elise" width="1067px" height="266px" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" overflow="visible" id="vpgpnk4"><defs><path id="E050-vpgpnk4" transform="scale(1,-1)" d="M 441 -245 Q 407 -251 365 -251 Q 278 -251 235 -231 Q 103 -168 48 -77 Q 7 -8 0 99 Q 0 102 -0.5 108.5 Q -1 115 -1 118 Q -1 200 44 288 Q 88 374 154 436 Q 227 504 307 563 Q 300 601 294 655 Q 289 709 289 744 Q 289 831 303.5 884 Q 318 937 358 1001 Q 410 1083 447 1083 Q 477 1083 516 991 Q 554 901 557 832 L 557 817 Q 557 740 542 690 Q 527 640 490 576 Q 436 493 392 458 Q 379 449 355 429 L 386 248 Q 402 250 414 250 Q 500 250 547 215 Q 636 150 645 31 Q 646 24 646 9 Q 646 -78 594 -142.5 Q 542 -207 465 -239 Q 469 -264 473 -292 Q 477 -320 482 -351.5 Q 487 -383 490 -401 Q 496 -438 496 -481 Q 496 -525 482 -551 Q 429 -648 324 -654 Q 322 -654 316 -654.5 Q 310 -655 308 -655 Q 257 -655 200 -628 Q 124 -592 120 -523 L 120 -512 Q 120 -468 140 -436 Q 166 -395 219 -392 L 225 -392 Q 261 -392 290 -418.5 Q 319 -445 322 -479 L 322 -488 Q 322 -564 217 -594 Q 242 -630 319 -630 Q 363 -630 401 -604.5 Q 439 -579 459 -545 Q 472 -522 472 -471 Q 472 -435 467 -404 Q 463 -378 454 -325 Q 445 -272 441 -245 Z M 461 939 Q 427 939 400 910.5 Q 373 882 357.5 837.5 Q 342 793 334 745 Q 326 697 326 653 Q 326 620 331 582 Q 404 639 458 710 Q 518 790 518 850 L 518 858 Q 512 939 463 939 L 461 939 Z M 406 119 L 460 -207 Q 570 -169 570 -46 Q 570 -31 569 -23 Q 559 119 418 119 L 406 119 Z M 382 117 Q 326 115 290 82.5 Q 254 50 254 -3 L 254 -10 Q 255 -43 279 -77.5 Q 303 -112 329 -125 Q 322 -129 319 -135 Q 206 -82 196 37 L 196 48 Q 196 95 221.5 137 Q 247 179 284 207 Q 318 232 362 243 L 333 413 Q 298 391 241 340 Q 168 276 132 221 Q 65 118 65 39 L 65 26 Q 73 -78 158 -150 Q 244 -223 361 -223 Q 398 -223 436 -214 Q 425 -148 404.5 -23 Q 384 102 382 117 Z" /><path id="E083-vpgpnk4" transform="scale(1,-1)" d="M 208 250 Q 281 250 333 216 Q 385 182 385 134 Q 385 30 267 9 Q 315 5 353.5 -26 Q 392 -57 392 -107 Q 392 -154 361 -185 Q 331 -218 283 -234 L 233 -245 Q 198 -252 178 -252 Q 112 -252 65 -214 Q 46 -202 31 -180 Q 20 -160 20 -142 Q 20 -108 39 -83.5 Q 58 -59 88 -59 L 91 -61 Q 132 -61 149 -82.5 Q 166 -104 166 -131 Q 166 -141 153.5 -161.5 Q 141 -182 140 -188 Q 150 -213 177 -213 Q 213 -213 242 -191.5 Q 271 -170 271 -135 Q 271 -10 133 -10 L 133 26 Q 200 26 232 47.5 Q 264 69 264 124 Q 264 164 239.5 188 Q 215 212 177 212 Q 138 212 126 190 Q 131 183 143.5 175.5 Q 156 168 163 156 Q 170 144 170 120 Q 170 93 148 75.5 Q 126 58 99 58 Q 76 58 53 76 Q 30 94 30 134 Q 30 189 86 219.5 Q 142 250 208 250 Z" /><path id="E088-vpgpnk4" transform="scale(1,-1)" d="M 195 -214 Q 271 -214 285 -146 Q 285 -107 228 -73 L 176 -44 Q 146 -30 142 -24 Q 110 -51 96.5 -70 Q 83 -89 80 -116 Q 101 -214 195 -214 Z M 301 135 Q 301 163 280.5 181.5 Q 260 200 236.5 205.5 Q 213 211 188 211 Q 156 211 133.5 197.5 Q 111 184 111 160 Q 115 134 137 110 Q 161 89 185 76 L 250 48 Q 301 88 301 135 Z M 176 -250 Q 151 -250 125 -244 Q 99 -238 72 -224.5 Q 45 -211 27.5 -183 Q 10 -155 10 -118 Q 10 -47 99 -2 Q 70 11 45 44 Q 20 77 20 117 Q 20 175 73 212 Q 126 249 198 249 L 216 249 Q 240 249 244 248 Q 255 248 274.5 241.5 Q 294 235 316 223 Q 338 211 354 188.5 Q 370 166 370 138 Q 370 82 301 22 Q 336 2 360 -30.5 Q 384 -63 384 -97 Q 384 -167 318 -208.5 Q 252 -250 176 -250 Z" /><path id="E0A4-vpgpnk4" transform="scale(1,-1)" d="M 0 -39 Q 0 20 56 76.5 Q 112 133 200 133 Q 250 133 282 107 Q 314 81 314 38 Q 314 -26 246.5 -79.5 Q 179 -133 96 -133 Q 0 -133 0 -39 Z" /><path id="E262-vpgpnk4" transform="scale(1,-1)" d="M 136 186 L 136 355 L 153 355 L 153 191 L 197 205 L 197 114 L 153 100 L 153 -65 L 197 -53 L 197 -144 L 153 -157 L 153 -312 L 136 -312 L 136 -162 L 60 -184 L 60 -339 L 43 -339 L 43 -190 L 0 -203 L 0 -113 L 43 -99 L 43 68 L 0 54 L 0 146 L 43 159 L 43 328 L 60 328 L 60 165 L 136 186 Z M 60 73 L 60 -94 L 136 -72 L 136 96 L 60 73 Z" /><path id="E062-vpgpnk4" transform="scale(1,-1)" d="M 599 -161 Q 582 -144 582 -120 Q 582 -96 599 -79 Q 616 -62 640 -62 Q 664 -62 681 -79 Q 698 -96 698 -120 Q 698 -144 681 -161 Q 664 -178 640 -178 Q 616 -178 599 -161 Z M 599 79 Q 582 96 582 120 Q 582 144 599 161 Q 616 178 640 178 Q 664 178 681 161 Q 698 144 698 120 Q 698 96 681 79 Q 664 62 640 62 Q 616 62 599 79 Z M 158 96 Q 196 96 215.5 85 Q 235 74 246 47 L 262 8 Q 262 -18 255 -32 Q 251 -46 236 -63 Q 195 -106 152 -106 Q 113 -106 90.5 -96.5 Q 68 -87 40 -62 Q 5 -31 5 38 Q 5 95 37 150 Q 79 223 174 243 L 210 249 L 236 251 Q 448 251 510 69 Q 528 17 528 -38 Q 528 -178 460 -288 Q 342 -480 48 -576 L 18 -581 Q 4 -581 4 -573 Q 7 -564 14 -557 Q 84 -527 110 -513 L 188 -470 Q 336 -382 385 -212 Q 403 -148 407 -112 Q 412 -79 413 -73 Q 404 18 390 67 Q 382 95 374 107 Q 364 121 343 141 Q 293 185 225 185 Q 153 185 112 157 Q 70 128 70 84 L 70 68 Q 71 66 72.5 62 Q 74 58 74 57 Q 117 96 158 96 Z" /><path id="E4E6-vpgpnk4" transform="scale(1,-1)" d="M 0 123 Q 5 148 23.5 164 Q 42 180 69 183 Q 110 179 122 154 Q 126 146 132 132 Q 132 108 121 97 Q 114 86 81 77 L 93 74 L 108 73 Q 140 73 175.5 89.5 Q 211 106 230 129 Q 244 144 254 171 Q 257 172 264.5 173 Q 272 174 276 174 L 136 -250 L 100 -250 L 211 80 Q 193 69 158 64 L 106 56 L 96 56 L 76 57 Q 76 57 73.5 58 Q 71 59 66 60.5 Q 61 62 55 63 Q 0 76 0 123 Z" /><path id="E52B-vpgpnk4" transform="scale(1,-1)" d="M 497 201 Q 478 168 468 129 Q 458 86 458 67 Q 458 31 480 31 Q 500 31 511 38 Q 524 46 532 58 Q 545 81 548 86 Q 555 101 558 130 Q 559 139 560.5 152 Q 562 165 562 169 Q 562 177 560 187 Q 559 193 554 201 Q 546 215 526 215 Q 505 215 497 201 Z M 197 201 Q 178 168 168 129 Q 158 86 158 67 Q 158 31 180 31 Q 200 31 211 38 Q 224 46 232 58 Q 245 81 248 86 Q 255 101 258 130 Q 259 139 260.5 152 Q 262 165 262 169 Q 262 177 260 187 Q 259 193 254 201 Q 246 215 226 215 Q 205 215 197 201 Z M 23 124 L 0 124 Q 30 183 62 225 Q 90 261 138 263 Q 147 263 156 250 Q 166 240 166 223 L 190 237 L 215 250 Q 232 257 252 257 Q 288 257 310 229 Q 327 207 331 179 Q 348 207 362 225 Q 390 261 438 263 Q 447 263 456 250 Q 466 240 466 223 L 490 237 L 515 250 Q 532 257 552 257 Q 588 257 610 229 Q 631 202 633 152 Q 633 130 630 114 Q 627 96 620 85 Q 611 70 601 58 Q 580 32 554 16 Q 528 1 500 1 Q 486 1 467 11 Q 464 12 459 15.5 Q 454 19 452 21 Q 446 25 439 35 L 383 -123 L 380 -127 Q 384 -136 392 -138 L 424 -138 L 424 -167 L 251 -167 L 251 -138 L 272 -138 Q 278 -138 286 -133 Q 292 -127 295 -119 L 414 212 L 414 218 L 411 228 L 405 231 Q 392 231 380 219 Q 366 205 357 188 L 346 171 L 336 151 L 333 145 Q 333 128 330 114 Q 327 96 320 85 Q 311 70 301 58 Q 280 32 254 16 Q 228 1 200 1 Q 186 1 167 11 Q 164 13 159 16 Q 154 19 152 21 Q 146 25 139 35 L 83 -123 L 80 -127 Q 84 -136 92 -138 L 124 -138 L 124 -167 L -49 -167 L -49 -138 L -28 -138 Q -22 -138 -14 -133 Q -8 -127 -5 -119 L 114 212 L 114 218 L 111 228 L 105 231 Q 92 231 80 219 Q 66 205 57 188 L 46 171 L 36 151 L 23 124 Z" /><path id="E261-vpgpnk4" transform="scale(1,-1)" d="M 0 -188 L 0 351 L 18 351 L 18 160 L 157 182 Q 157 182 157 -351 L 140 -351 L 140 -165 L 0 -188 Z M 18 -100 L 140 -83 L 140 93 L 18 74 L 18 -100 Z" /><path id="E4E3-vpgpnk4" transform="scale(1,-1)" d="M 0 -115 L 0 -10 Q 0 -3 1.5 -1.5 Q 3 0 10 0 L 290 0 Q 297 0 298.5 -1.5 Q 300 -3 300 -10 L 300 -115 Q 300 -122 298.5 -123.5 Q 297 -125 290 -125 L 10 -125 Q 3 -125 1.5 -123.5 Q 0 -122 0 -115 Z" /><path id="E240-vpgpnk4" transform="scale(1,-1)" d="M 179 -646 Q 209 -587 225 -544 Q 255 -462 255 -406 Q 255 -332 207 -280 Q 159 -228 87 -206 Q 79 -204 0 -190 L 0 0 L 22 0 Q 25 0 34.5 -16 Q 44 -32 60.5 -56 Q 77 -80 93 -95 Q 99 -100 154 -151 Q 276 -265 276 -392 Q 276 -464 241 -555 Q 208 -640 175 -687 Q 167 -694 162 -694 Q 157 -694 157 -689 L 161 -679 Q 161 -678 165 -671.5 Q 169 -665 173 -657 Q 177 -649 179 -646 Z" /><path id="E4E7-vpgpnk4" transform="scale(1,-1)" d="M 133 -111 Q 133 -158 81 -166 Q 94 -170 106 -170 Q 153 -170 196 -123 L 262 74 Q 212 49 150 49 Q 116 49 105 57 Q 50 67 50 116 Q 62 168 118 174 Q 150 170 160 162 Q 170 154 182 126 Q 182 124 182.5 122 Q 183 120 183 119 Q 183 100 167.5 86 Q 152 72 131 70 Q 140 64 157 64 Q 199 67 245 93 Q 268 107 280 122 Q 292 137 304 164 L 311 165 L 321 167 L 325 167 Q 289 57 217.5 -162.5 Q 146 -382 110 -492 L 73 -492 L 181 -168 Q 150 -188 99 -188 Q 69 -188 56 -178 Q 1 -169 1 -120 Q 13 -66 69 -60 Q 101 -66 111 -74 Q 121 -82 133 -111 Z" /><path id="E650-vpgpnk4" transform="scale(1,-1)" d="M 657 134 Q 657 81 620 41 Q 582 0 533 0 L 519 0 Q 510 12 505 17 Q 488 35 476 35 Q 454 35 438 25 Q 428 16 406 0 L 340 0 L 300 47 L 267 0 L 190 0 Q 186 14 177 42 Q 168 64 153 64 Q 153 64 150 64 Q 125 61 101 34 Q 84 13 72 0 L 38 0 Q 38 44 141 113 Q 190 146 190 185 Q 190 210 158 256 Q 126 301 125 362 Q 125 384 128 409 Q 130 428 139 470 Q 138 475 132 479 Q 128 482 114 482 Q 86 474 72 464 Q 30 432 30 367 Q 30 352 35 340 Q 39 330 48 325 Q 50 324 54 324 Q 75 324 90 366 Q 92 368 95 370.5 Q 98 373 99 374 Q 100 372 100 363 Q 100 341 88 323 Q 72 300 38 292 Q 24 292 14 307 Q 0 327 0 362 Q 0 430 45 472 Q 90 514 158 514 Q 236 514 277 484 Q 317 454 319 401 Q 319 379 312 359 Q 294 328 268 328 Q 240 328 215 356 Q 189 385 189 403 Q 189 412 196 413 Q 203 395 208 388 Q 226 362 254 362 Q 276 362 284 374 Q 292 387 292 406 Q 292 436 269 453 Q 246 470 209 477 Q 194 480 189 480 Q 182 480 163 477 Q 155 453 152 431 Q 149 408 149 374 Q 149 344 170 306 Q 170 306 224 216 Q 228 199 228 179 Q 228 146 203 118 Q 190 105 190 96 Q 204 82 208 63 Q 213 42 244 35 Q 270 42 280 50 Q 290 57 290 71 Q 290 80 278 109 Q 269 134 267 139 Q 266 145 266 153 Q 266 194 290 229 Q 314 263 357 263 Q 389 263 401 251 Q 414 238 418 205 Q 418 204 418.5 201 Q 419 198 419 196 Q 419 169 397 147 Q 354 108 329 86 Q 337 71 350 55 Q 375 24 400 24 Q 418 24 439 39 Q 447 45 456 54 Q 454 78 454 85 Q 454 138 474 180 Q 503 237 571 267 Q 540 337 475 391 Q 455 406 414 434.5 Q 373 463 352 477 Q 398 472 463 433 Q 544 386 594 318 Q 657 232 657 134 Z M 379 227 Q 370 227 348 225 Q 332 224 326 210 Q 319 195 318 185 Q 316 169 316 159 L 316 139 Q 358 139 371 167 Q 379 185 379 227 Z M 513 54 Q 522 35 543 35 Q 566 35 586 59 Q 604 82 606 129 Q 606 169 596 209 Q 586 251 571 252 Q 539 238 521 200 Q 503 161 503 113 Q 503 77 513 54 Z M 671 50 Q 680 50 688 42 Q 695 35 695 24 Q 695 15 687 7 Q 680 0 668 0 Q 659 0 651 8 Q 644 15 644 27 Q 644 50 671 50 Z" /><path id="E655-vpgpnk4" transform="scale(1,-1)" d="M 217 244 Q 200 244 189 233.5 Q 178 223 178 207 Q 178 194 190.5 183.5 Q 203 173 217 172 Q 232 172 242 183 Q 252 194 252 209 Q 252 224 242 233.5 Q 232 243 217 244 Z M 44 317 Q 46 337 61 352.5 Q 76 368 96 368 Q 122 368 128 356 Q 134 348 140.5 317.5 Q 147 287 150 280 Q 158 269 175 266 L 191 271 Q 205 279 206 296 Q 206 306 201 313 L 190 331 L 173 348 L 164 370 Q 164 390 179.5 403.5 Q 195 417 217 417 Q 238 417 252.5 402.5 Q 267 388 267 370 Q 267 360 264 353 Q 261 346 258.5 343.5 Q 256 341 246 331 L 231 311 Q 226 302 224 293 Q 224 291 226.5 286 Q 229 281 229 279 L 240 268 L 254 261 Q 282 264 287 308 Q 287 366 336 366 Q 355 366 368.5 352.5 Q 382 339 382 319 Q 382 298 367 285.5 Q 352 273 328 273 Q 284 273 280 239 L 285 227 Q 286 226 292 219 Q 293 217 306 214 Q 320 217 329 226 Q 331 227 345 238 L 366 253 Q 373 258 387 258 Q 404 258 417 242.5 Q 430 227 431 209 Q 431 195 421.5 181 Q 412 167 401 160 Q 392 157 382 156 Q 373 157 352 174 L 326 193 Q 321 197 306 197 Q 293 197 289 193 L 280 174 Q 283 154 294 150 L 305 146 L 332 141 Q 356 141 369 129 Q 382 120 382 95 Q 382 75 368 61 Q 356 50 332 45 Q 314 48 298 64 Q 287 79 287 111 Q 287 124 280 138 Q 272 150 254 150 Q 228 150 222 119 Q 223 116 227.5 109 Q 232 102 233 98 Q 238 89 246 77 L 254 69 L 259 59 Q 262 54 264 38 Q 264 20 248.5 9.5 Q 233 -1 212 -1 Q 193 -1 179.5 9.5 Q 166 20 164 38 Q 166 52 171 59 Q 177 66 188 80.5 Q 199 95 204 102 Q 206 107 208 121 Q 208 146 184 150 Q 144 150 144 99 Q 144 53 96 45 Q 72 50 62 61 Q 52 72 46 97 Q 50 143 112 143 Q 127 143 138 151.5 Q 149 160 149 174 Q 149 185 141 190 Q 136 197 125 197 Q 109 197 85 179 Q 60 163 46 158 Q 1 163 0 209 Q 0 229 12.5 242.5 Q 25 256 44 256 Q 63 256 88 237 L 106 223 L 125 216 Q 151 222 151 239 Q 151 273 105 273 Q 50 273 44 317 Z" /><path id="E241-vpgpnk4" transform="scale(1,-1)" d="M 179 646 Q 177 649 173 657 Q 169 665 165 671.5 Q 161 678 161 679 L 157 689 Q 157 694 162 694 Q 167 694 175 687 Q 208 640 241 555 Q 276 464 276 392 Q 276 265 154 151 Q 99 100 93 95 Q 77 80 60.5 56 Q 44 32 34.5 16 Q 25 0 22 0 L 0 0 L 0 190 Q 79 204 87 206 Q 159 228 207 280 Q 255 332 255 406 Q 255 462 225 544 Q 209 587 179 646 Z" /><path id="E044-vpgpnk4" transform="scale(1,-1)" d="M 14.5 -35.5 Q 0 -21 0 0 Q 0 21 14.5 35.5 Q 29 50 50 50 Q 71 50 85.5 35.5 Q 100 21 100 0 Q 100 -21 85.5 -35.5 Q 71 -50 50 -50 Q 29 -50 14.5 -35.5 Z" /></defs><style type="text/css">#vpgpnk4 g.ending, #vpgpnk4 g.fing, #vpgpnk4 g.reh, #vpgpnk4 g.tempo {font-weight:bold;}#vpgpnk4 g.dir, #vpgpnk4 g.dynam, #vpgpnk4 g.mNum {font-style:italic;}#vpgpnk4 g.label {font-weight:normal;}#vpgpnk4 ellipse, #vpgpnk4 path, #vpgpnk4 polygon, #vpgpnk4 polyline, #vpgpnk4 rect {stroke:currentColor}#vpgpnk4 g.cursor {fill:dodgerblue; color:dodgerblue;}#vpgpnk4 g.cursor.chord {fill:limegreen; color:limegreen;}#vpgpnk4 g.placeholder {visibility:hidden}</style><svg class="definition-scale" color="black" font-family="Times, Tinos, serif" viewBox="0 0 22210 5530"><g class="page-margin" transform="translate(300, 600)"><g class="mdiv pageMilestone" /><g class="score pageMilestone" /><g class="system"><path d="M1521 1041 L1521 3381" stroke-width="27" /><g class="grpSym"><path d="M1436,3363 C1076,2823 1526,2391 1256,2211 C1589,2391 1139,2823 1436,3363" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" /><path d="M1436,1059 C1139,1599 1589,2031 1256,2211 C1526,2031 1076,1599 1436,1059" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" /></g><g class="label"><text x="1103" y="2301" text-anchor="end" font-size="0px"><tspan class="text"><tspan font-size="405px">Piano</tspan></tspan></text></g><g class="section placeholder systemMilestone"><ellipse cx="1508" cy="-540" rx="90" ry="90" /></g><g class="section placeholder systemMilestone"><ellipse cx="1508" cy="0" rx="90" ry="90" /></g><g class="measure"><g class="staff"><path d="M1508 1041 L3692 1041" stroke-width="13" /><path d="M1508 1221 L3692 1221" stroke-width="13" /><path d="M1508 1401 L3692 1401" stroke-width="13" /><path d="M1508 1581 L3692 1581" stroke-width="13" /><path d="M1508 1761 L3692 1761" stroke-width="13" /><g class="clef"><use href="#E050-vpgpnk4" transform="translate(1625, 1581) scale(0.72, 0.72)" /></g><g class="keySig" /><g class="meterSig"><use href="#E083-vpgpnk4" transform="translate(2296, 1221) scale(0.72, 0.72)" /><use href="#E088-vpgpnk4" transform="translate(2299, 1581) scale(0.72, 0.72)" /></g><g class="layer"><g class="beam"><polygon points="2847,1851 3367,1896 3367,1806 2847,1761" /><polygon points="2847,1716 3367,1761 3367,1671 2847,1626" /><g id="n1" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(2847, 1131) scale(0.72, 0.72)" /></g><g class="stem"><path d="M2856 1159 L2856 1833" stroke-width="18" /></g></g><g id="n2" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(3349, 1221) scale(0.72, 0.72)" /></g><g class="stem"><path d="M3358 1249 L3358 1878" stroke-width="18" /></g><g class="accid"><use href="#E262-vpgpnk4" transform="translate(3163, 1221) scale(0.72, 0.72)" /></g></g></g></g></g><g class="staff"><path d="M1508 2661 L3692 2661" stroke-width="13" /><path d="M1508 2841 L3692 2841" stroke-width="13" /><path d="M1508 3021 L3692 3021" stroke-width="13" /><path d="M1508 3201 L3692 3201" stroke-width="13" /><path d="M1508 3381 L3692 3381" stroke-width="13" /><g class="clef"><use href="#E062-vpgpnk4" transform="translate(1625, 2841) scale(0.72, 0.72)" /></g><g class="keySig" /><g class="meterSig"><use href="#E083-vpgpnk4" transform="translate(2296, 2841) scale(0.72, 0.72)" /><use href="#E088-vpgpnk4" transform="translate(2299, 3201) scale(0.72, 0.72)" /></g><g class="layer"><g class="rest"><use href="#E4E6-vpgpnk4" transform="translate(2847, 3021) scale(0.72, 0.72)" /></g></g></g><g class="tempo" xml:lang="it"><text x="2299" y="834" font-size="0px"><tspan class="rend" font-weight="bold"><tspan class="text"><tspan font-size="405px">Poco moto</tspan></tspan></tspan></text></g><g class="reh" xml:lang="it"><rect stroke-width="20" fill-opacity="0" x="2198" y="10" height="503" width="473" /><text x="2434" y="381" text-anchor="middle" font-size="0px"><tspan class="rend"><tspan class="text"><tspan font-size="405px">A</tspan></tspan></tspan></text></g><g class="dynam"><use href="#E52B-vpgpnk4" transform="translate(2847, 2128) scale(0.72, 0.72)" /></g><g class="dynam"><use href="#E52B-vpgpnk4" transform="translate(2847, 3615) scale(0.72, 0.72)" /></g><g class="barLine"><path d="M3679 1041 L3679 1761" stroke-width="27" /><path d="M3679 2661 L3679 3381" stroke-width="27" /><path d="M3679 1761 L3679 2661" stroke-width="27" /></g></g><g class="measure"><g class="staff"><path d="M3692 1041 L6139 1041" stroke-width="13" /><path d="M3692 1221 L6139 1221" stroke-width="13" /><path d="M3692 1401 L6139 1401" stroke-width="13" /><path d="M3692 1581 L6139 1581" stroke-width="13" /><path d="M3692 1761 L6139 1761" stroke-width="13" /><g class="layer"><g class="beam"><polygon points="3872,1986 5814,1986 5814,1896 3872,1896" /><polygon points="3872,1851 4383,1851 4383,1761 3872,1761" /><polygon points="4383,1851 4699,1851 4699,1761 4383,1761" /><polygon points="4699,1851 5015,1851 5015,1761 4699,1761" /><polygon points="5015,1851 5489,1851 5489,1761 5015,1761" /><polygon points="5489,1851 5814,1851 5814,1761 5489,1761" /><g id="n3" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(3872, 1131) scale(0.72, 0.72)" /></g><g class="stem"><path d="M3881 1159 L3881 1968" stroke-width="18" /></g></g><g id="n4" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(4374, 1221) scale(0.72, 0.72)" /></g><g class="stem"><path d="M4383 1249 L4383 1968" stroke-width="18" /></g><g class="accid"><use href="#E262-vpgpnk4" transform="translate(4188, 1221) scale(0.72, 0.72)" /></g></g><g id="n5" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(4690, 1131) scale(0.72, 0.72)" /></g><g class="stem"><path d="M4699 1159 L4699 1968" stroke-width="18" /></g></g><g id="n6" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(5006, 1401) scale(0.72, 0.72)" /></g><g class="stem"><path d="M5015 1429 L5015 1968" stroke-width="18" /></g></g><g id="n7" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(5480, 1221) scale(0.72, 0.72)" /></g><g class="stem"><path d="M5489 1249 L5489 1968" stroke-width="18" /></g><g class="accid"><use href="#E261-vpgpnk4" transform="translate(5322, 1221) scale(0.72, 0.72)" /></g></g><g id="n8" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(5796, 1311) scale(0.72, 0.72)" /></g><g class="stem"><path d="M5805 1339 L5805 1968" stroke-width="18" /></g></g></g></g></g><g class="staff"><path d="M3692 2661 L6139 2661" stroke-width="13" /><path d="M3692 2841 L6139 2841" stroke-width="13" /><path d="M3692 3021 L6139 3021" stroke-width="13" /><path d="M3692 3201 L6139 3201" stroke-width="13" /><path d="M3692 3381 L6139 3381" stroke-width="13" /><g class="layer"><g class="mRest"><use href="#E4E3-vpgpnk4" transform="translate(4794, 2841) scale(0.72, 0.72)" /></g></g></g><g class="barLine"><path d="M6126 1041 L6126 1761" stroke-width="27" /><path d="M6126 2661 L6126 3381" stroke-width="27" /><path d="M6126 1761 L6126 2661" stroke-width="27" /></g></g><g class="measure"><g class="staff"><path d="M6139 1041 L8243 1041" stroke-width="13" /><path d="M6139 1221 L8243 1221" stroke-width="13" /><path d="M6139 1401 L8243 1401" stroke-width="13" /><path d="M6139 1581 L8243 1581" stroke-width="13" /><path d="M6139 1761 L8243 1761" stroke-width="13" /><g class="ledgerLines below"><path d="M7213 1941 L7535 1941" stroke-width="22" /></g><g class="layer"><g id="n9" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(6319, 1491) scale(0.72, 0.72)" /></g><g class="stem"><path d="M6536 1463 L6536 861" stroke-width="18" /><g class="flag"><use href="#E240-vpgpnk4" transform="translate(6527, 861) scale(0.72, 0.72)" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(6951, 1401) scale(0.72, 0.72)" /></g><g class="beam"><polygon points="7469,1041 8126,861 8126,951 7469,1131" /><polygon points="7469,1176 7801,1086 7801,1176 7469,1266" /><polygon points="7801,1086 8126,996 8126,1086 7801,1176" /><g id="n10" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(7261, 1941) scale(0.72, 0.72)" /></g><g class="stem"><path d="M7478 1913 L7478 1059" stroke-width="18" /></g></g><g id="n11" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(7584, 1761) scale(0.72, 0.72)" /></g><g class="stem"><path d="M7801 1733 L7801 969" stroke-width="18" /></g></g><g id="n12" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(7900, 1491) scale(0.72, 0.72)" /></g><g class="stem"><path d="M8117 1463 L8117 879" stroke-width="18" /></g></g></g></g></g><g class="staff"><path d="M6139 2661 L8243 2661" stroke-width="13" /><path d="M6139 2841 L8243 2841" stroke-width="13" /><path d="M6139 3021 L8243 3021" stroke-width="13" /><path d="M6139 3201 L8243 3201" stroke-width="13" /><path d="M6139 3381 L8243 3381" stroke-width="13" /><g class="layer"><g class="beam"><polygon points="6319,3921 6969,3741 6969,3651 6319,3831" /><polygon points="6319,3786 6644,3696 6644,3606 6319,3696" /><polygon points="6644,3696 6969,3606 6969,3516 6644,3606" /><g id="n13" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(6319, 3291) scale(0.72, 0.72)" /></g><g class="stem"><path d="M6328 3319 L6328 3903" stroke-width="18" /></g></g><g id="n14" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(6635, 2931) scale(0.72, 0.72)" /></g><g class="stem"><path d="M6644 2959 L6644 3813" stroke-width="18" /></g></g><g id="n15" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(6951, 2661) scale(0.72, 0.72)" /></g><g class="stem"><path d="M6960 2689 L6960 3723" stroke-width="18" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(7261, 3021) scale(0.72, 0.72)" /></g><g class="rest"><use href="#E4E6-vpgpnk4" transform="translate(7584, 3021) scale(0.72, 0.72)" /></g></g></g><g class="pedal"><use href="#E650-vpgpnk4" transform="translate(6319, 4336) scale(0.72, 0.72)" /></g><g class="pedal"><use href="#E655-vpgpnk4" transform="translate(7992, 4336) scale(0.72, 0.72)" /></g><g class="barLine"><path d="M8230 1041 L8230 1761" stroke-width="27" /><path d="M8230 2661 L8230 3381" stroke-width="27" /><path d="M8230 1761 L8230 2661" stroke-width="27" /></g></g><g class="measure"><g class="staff"><path d="M8243 1041 L10725 1041" stroke-width="13" /><path d="M8243 1221 L10725 1221" stroke-width="13" /><path d="M8243 1401 L10725 1401" stroke-width="13" /><path d="M8243 1581 L10725 1581" stroke-width="13" /><path d="M8243 1761 L10725 1761" stroke-width="13" /><g class="layer"><g id="n16" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(8423, 1401) scale(0.72, 0.72)" /></g><g class="stem"><path d="M8432 1429 L8432 2001" stroke-width="18" /><g class="flag"><use href="#E241-vpgpnk4" transform="translate(8423, 2001) scale(0.72, 0.72)" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(9241, 1401) scale(0.72, 0.72)" /></g><g class="beam"><polygon points="9772,951 10608,771 10608,861 9772,1041" /><polygon points="9772,1086 10283,976 10283,1066 9772,1176" /><polygon points="10283,976 10608,906 10608,996 10283,1066" /><g id="n17" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(9564, 1761) scale(0.72, 0.72)" /></g><g class="stem"><path d="M9781 1733 L9781 969" stroke-width="18" /></g></g><g id="n18" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(10066, 1581) scale(0.72, 0.72)" /></g><g class="stem"><path d="M10283 1553 L10283 859" stroke-width="18" /></g><g class="accid"><use href="#E262-vpgpnk4" transform="translate(9880, 1581) scale(0.72, 0.72)" /></g></g><g id="n19" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(10382, 1401) scale(0.72, 0.72)" /></g><g class="stem"><path d="M10599 1373 L10599 789" stroke-width="18" /></g></g></g></g></g><g class="staff"><path d="M8243 2661 L10725 2661" stroke-width="13" /><path d="M8243 2841 L10725 2841" stroke-width="13" /><path d="M8243 3021 L10725 3021" stroke-width="13" /><path d="M8243 3201 L10725 3201" stroke-width="13" /><path d="M8243 3381 L10725 3381" stroke-width="13" /><g class="ledgerLines below"><path d="M8375 3561 L8697 3561" stroke-width="22" /></g><g class="layer"><g class="beam"><polygon points="8631,2301 9467,2121 9467,2211 8631,2391" /><polygon points="8631,2436 8956,2367 8956,2457 8631,2526" /><polygon points="8956,2367 9467,2256 9467,2346 8956,2457" /><g id="n20" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(8423, 3561) scale(0.72, 0.72)" /></g><g class="stem"><path d="M8640 3533 L8640 2319" stroke-width="18" /></g></g><g id="n21" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(8739, 2931) scale(0.72, 0.72)" /></g><g class="stem"><path d="M8956 2903 L8956 2250" stroke-width="18" /></g></g><g id="n22" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(9241, 2751) scale(0.72, 0.72)" /></g><g class="stem"><path d="M9458 2723 L9458 2139" stroke-width="18" /></g><g class="accid"><use href="#E262-vpgpnk4" transform="translate(9055, 2751) scale(0.72, 0.72)" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(9564, 3021) scale(0.72, 0.72)" /></g><g class="rest"><use href="#E4E6-vpgpnk4" transform="translate(10066, 3021) scale(0.72, 0.72)" /></g></g></g><g class="pedal"><use href="#E650-vpgpnk4" transform="translate(8423, 4336) scale(0.72, 0.72)" /></g><g class="pedal"><use href="#E655-vpgpnk4" transform="translate(10474, 4336) scale(0.72, 0.72)" /></g><g class="barLine"><path d="M10712 1041 L10712 1761" stroke-width="27" /><path d="M10712 2661 L10712 3381" stroke-width="27" /><path d="M10712 1761 L10712 2661" stroke-width="27" /></g></g><g class="measure"><g class="staff"><path d="M10725 1041 L13028 1041" stroke-width="13" /><path d="M10725 1221 L13028 1221" stroke-width="13" /><path d="M10725 1401 L13028 1401" stroke-width="13" /><path d="M10725 1581 L13028 1581" stroke-width="13" /><path d="M10725 1761 L13028 1761" stroke-width="13" /><g class="layer"><g id="n23" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(10905, 1311) scale(0.72, 0.72)" /></g><g class="stem"><path d="M10914 1339 L10914 1941" stroke-width="18" /><g class="flag"><use href="#E241-vpgpnk4" transform="translate(10905, 1941) scale(0.72, 0.72)" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(11537, 1401) scale(0.72, 0.72)" /></g><g class="beam"><polygon points="12068,546 12911,546 12911,636 12068,636" /><polygon points="12068,681 12400,681 12400,771 12068,771" /><polygon points="12400,681 12911,681 12911,771 12400,771" /><g id="n24" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(11860, 1761) scale(0.72, 0.72)" /></g><g class="stem"><path d="M12077 1733 L12077 564" stroke-width="18" /></g></g><g id="n25" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(12183, 1131) scale(0.72, 0.72)" /></g><g class="stem"><path d="M12400 1103 L12400 564" stroke-width="18" /></g></g><g id="n26" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(12685, 1221) scale(0.72, 0.72)" /></g><g class="stem"><path d="M12902 1193 L12902 564" stroke-width="18" /></g><g class="accid"><use href="#E262-vpgpnk4" transform="translate(12499, 1221) scale(0.72, 0.72)" /></g></g></g></g></g><g class="staff"><path d="M10725 2661 L13028 2661" stroke-width="13" /><path d="M10725 2841 L13028 2841" stroke-width="13" /><path d="M10725 3021 L13028 3021" stroke-width="13" /><path d="M10725 3201 L13028 3201" stroke-width="13" /><path d="M10725 3381 L13028 3381" stroke-width="13" /><g class="layer"><g class="beam"><polygon points="10905,3921 11555,3741 11555,3651 10905,3831" /><polygon points="10905,3786 11230,3696 11230,3606 10905,3696" /><polygon points="11230,3696 11555,3606 11555,3516 11230,3606" /><g id="n27" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(10905, 3291) scale(0.72, 0.72)" /></g><g class="stem"><path d="M10914 3319 L10914 3903" stroke-width="18" /></g></g><g id="n28" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(11221, 2931) scale(0.72, 0.72)" /></g><g class="stem"><path d="M11230 2959 L11230 3813" stroke-width="18" /></g></g><g id="n29" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(11537, 2661) scale(0.72, 0.72)" /></g><g class="stem"><path d="M11546 2689 L11546 3723" stroke-width="18" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(11860, 3021) scale(0.72, 0.72)" /></g><g class="rest"><use href="#E4E6-vpgpnk4" transform="translate(12183, 3021) scale(0.72, 0.72)" /></g></g></g><g class="pedal"><use href="#E650-vpgpnk4" transform="translate(10905, 4336) scale(0.72, 0.72)" /></g><g class="pedal"><use href="#E655-vpgpnk4" transform="translate(12777, 4336) scale(0.72, 0.72)" /></g><g class="barLine"><path d="M13015 1041 L13015 1761" stroke-width="27" /><path d="M13015 2661 L13015 3381" stroke-width="27" /><path d="M13015 1761 L13015 2661" stroke-width="27" /></g></g><g class="measure"><g class="staff"><path d="M13028 1041 L15475 1041" stroke-width="13" /><path d="M13028 1221 L15475 1221" stroke-width="13" /><path d="M13028 1401 L15475 1401" stroke-width="13" /><path d="M13028 1581 L15475 1581" stroke-width="13" /><path d="M13028 1761 L15475 1761" stroke-width="13" /><g class="layer"><g class="beam"><polygon points="13208,1986 15150,1986 15150,1896 13208,1896" /><polygon points="13208,1851 13719,1851 13719,1761 13208,1761" /><polygon points="13719,1851 14035,1851 14035,1761 13719,1761" /><polygon points="14035,1851 14351,1851 14351,1761 14035,1761" /><polygon points="14351,1851 14825,1851 14825,1761 14351,1761" /><polygon points="14825,1851 15150,1851 15150,1761 14825,1761" /><g id="n30" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(13208, 1131) scale(0.72, 0.72)" /></g><g class="stem"><path d="M13217 1159 L13217 1968" stroke-width="18" /></g></g><g id="n31" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(13710, 1221) scale(0.72, 0.72)" /></g><g class="stem"><path d="M13719 1249 L13719 1968" stroke-width="18" /></g><g class="accid"><use href="#E262-vpgpnk4" transform="translate(13524, 1221) scale(0.72, 0.72)" /></g></g><g id="n32" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(14026, 1131) scale(0.72, 0.72)" /></g><g class="stem"><path d="M14035 1159 L14035 1968" stroke-width="18" /></g></g><g id="n33" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(14342, 1401) scale(0.72, 0.72)" /></g><g class="stem"><path d="M14351 1429 L14351 1968" stroke-width="18" /></g></g><g id="n34" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(14816, 1221) scale(0.72, 0.72)" /></g><g class="stem"><path d="M14825 1249 L14825 1968" stroke-width="18" /></g><g class="accid"><use href="#E261-vpgpnk4" transform="translate(14658, 1221) scale(0.72, 0.72)" /></g></g><g id="n35" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(15132, 1311) scale(0.72, 0.72)" /></g><g class="stem"><path d="M15141 1339 L15141 1968" stroke-width="18" /></g></g></g></g></g><g class="staff"><path d="M13028 2661 L15475 2661" stroke-width="13" /><path d="M13028 2841 L15475 2841" stroke-width="13" /><path d="M13028 3021 L15475 3021" stroke-width="13" /><path d="M13028 3201 L15475 3201" stroke-width="13" /><path d="M13028 3381 L15475 3381" stroke-width="13" /><g class="layer"><g class="mRest"><use href="#E4E3-vpgpnk4" transform="translate(14130, 2841) scale(0.72, 0.72)" /></g></g></g><g class="barLine"><path d="M15462 1041 L15462 1761" stroke-width="27" /><path d="M15462 2661 L15462 3381" stroke-width="27" /><path d="M15462 1761 L15462 2661" stroke-width="27" /></g></g><g class="measure"><g class="staff"><path d="M15475 1041 L17579 1041" stroke-width="13" /><path d="M15475 1221 L17579 1221" stroke-width="13" /><path d="M15475 1401 L17579 1401" stroke-width="13" /><path d="M15475 1581 L17579 1581" stroke-width="13" /><path d="M15475 1761 L17579 1761" stroke-width="13" /><g class="ledgerLines below"><path d="M16549 1941 L16871 1941" stroke-width="22" /></g><g class="layer"><g id="n36" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(15655, 1491) scale(0.72, 0.72)" /></g><g class="stem"><path d="M15872 1463 L15872 861" stroke-width="18" /><g class="flag"><use href="#E240-vpgpnk4" transform="translate(15863, 861) scale(0.72, 0.72)" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(16287, 1401) scale(0.72, 0.72)" /></g><g class="beam"><polygon points="16805,1041 17462,861 17462,951 16805,1131" /><polygon points="16805,1176 17137,1086 17137,1176 16805,1266" /><polygon points="17137,1086 17462,996 17462,1086 17137,1176" /><g id="n37" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(16597, 1941) scale(0.72, 0.72)" /></g><g class="stem"><path d="M16814 1913 L16814 1059" stroke-width="18" /></g></g><g id="n38" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(16920, 1761) scale(0.72, 0.72)" /></g><g class="stem"><path d="M17137 1733 L17137 969" stroke-width="18" /></g></g><g id="n39" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(17236, 1491) scale(0.72, 0.72)" /></g><g class="stem"><path d="M17453 1463 L17453 879" stroke-width="18" /></g></g></g></g></g><g class="staff"><path d="M15475 2661 L17579 2661" stroke-width="13" /><path d="M15475 2841 L17579 2841" stroke-width="13" /><path d="M15475 3021 L17579 3021" stroke-width="13" /><path d="M15475 3201 L17579 3201" stroke-width="13" /><path d="M15475 3381 L17579 3381" stroke-width="13" /><g class="layer"><g class="beam"><polygon points="15655,3921 16305,3741 16305,3651 15655,3831" /><polygon points="15655,3786 15980,3696 15980,3606 15655,3696" /><polygon points="15980,3696 16305,3606 16305,3516 15980,3606" /><g id="n40" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(15655, 3291) scale(0.72, 0.72)" /></g><g class="stem"><path d="M15664 3319 L15664 3903" stroke-width="18" /></g></g><g id="n41" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(15971, 2931) scale(0.72, 0.72)" /></g><g class="stem"><path d="M15980 2959 L15980 3813" stroke-width="18" /></g></g><g id="n42" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(16287, 2661) scale(0.72, 0.72)" /></g><g class="stem"><path d="M16296 2689 L16296 3723" stroke-width="18" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(16597, 3021) scale(0.72, 0.72)" /></g><g class="rest"><use href="#E4E6-vpgpnk4" transform="translate(16920, 3021) scale(0.72, 0.72)" /></g></g></g><g class="pedal"><use href="#E650-vpgpnk4" transform="translate(15655, 4336) scale(0.72, 0.72)" /></g><g class="pedal"><use href="#E655-vpgpnk4" transform="translate(17328, 4336) scale(0.72, 0.72)" /></g><g class="barLine"><path d="M17566 1041 L17566 1761" stroke-width="27" /><path d="M17566 2661 L17566 3381" stroke-width="27" /><path d="M17566 1761 L17566 2661" stroke-width="27" /></g></g><g class="measure"><g class="staff"><path d="M17579 1041 L19882 1041" stroke-width="13" /><path d="M17579 1221 L19882 1221" stroke-width="13" /><path d="M17579 1401 L19882 1401" stroke-width="13" /><path d="M17579 1581 L19882 1581" stroke-width="13" /><path d="M17579 1761 L19882 1761" stroke-width="13" /><g class="layer"><g id="n43" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(17759, 1401) scale(0.72, 0.72)" /></g><g class="stem"><path d="M17768 1429 L17768 2001" stroke-width="18" /><g class="flag"><use href="#E241-vpgpnk4" transform="translate(17759, 2001) scale(0.72, 0.72)" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(18577, 1401) scale(0.72, 0.72)" /></g><g class="beam"><polygon points="19108,726 19765,726 19765,816 19108,816" /><polygon points="19108,861 19440,861 19440,951 19108,951" /><polygon points="19440,861 19765,861 19765,951 19440,951" /><g id="n44" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(18900, 1761) scale(0.72, 0.72)" /></g><g class="stem"><path d="M19117 1733 L19117 744" stroke-width="18" /></g></g><g id="n45" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(19223, 1311) scale(0.72, 0.72)" /></g><g class="stem"><path d="M19440 1283 L19440 744" stroke-width="18" /></g></g><g id="n46" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(19539, 1401) scale(0.72, 0.72)" /></g><g class="stem"><path d="M19756 1373 L19756 744" stroke-width="18" /></g></g></g></g></g><g class="staff"><path d="M17579 2661 L19882 2661" stroke-width="13" /><path d="M17579 2841 L19882 2841" stroke-width="13" /><path d="M17579 3021 L19882 3021" stroke-width="13" /><path d="M17579 3201 L19882 3201" stroke-width="13" /><path d="M17579 3381 L19882 3381" stroke-width="13" /><g class="ledgerLines below"><path d="M17711 3561 L18033 3561" stroke-width="22" /></g><g class="layer"><g class="beam"><polygon points="17967,2301 18803,2121 18803,2211 17967,2391" /><polygon points="17967,2436 18292,2367 18292,2457 17967,2526" /><polygon points="18292,2367 18803,2256 18803,2346 18292,2457" /><g id="n47" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(17759, 3561) scale(0.72, 0.72)" /></g><g class="stem"><path d="M17976 3533 L17976 2319" stroke-width="18" /></g></g><g id="n48" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(18075, 2931) scale(0.72, 0.72)" /></g><g class="stem"><path d="M18292 2903 L18292 2250" stroke-width="18" /></g></g><g id="n49" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(18577, 2751) scale(0.72, 0.72)" /></g><g class="stem"><path d="M18794 2723 L18794 2139" stroke-width="18" /></g><g class="accid"><use href="#E262-vpgpnk4" transform="translate(18391, 2751) scale(0.72, 0.72)" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(18900, 3021) scale(0.72, 0.72)" /></g><g class="rest"><use href="#E4E6-vpgpnk4" transform="translate(19223, 3021) scale(0.72, 0.72)" /></g></g></g><g class="pedal"><use href="#E650-vpgpnk4" transform="translate(17759, 4336) scale(0.72, 0.72)" /></g><g class="pedal"><use href="#E655-vpgpnk4" transform="translate(19631, 4336) scale(0.72, 0.72)" /></g><g class="barLine"><path d="M19869 1041 L19869 1761" stroke-width="27" /><path d="M19869 2661 L19869 3381" stroke-width="27" /><path d="M19869 1761 L19869 2661" stroke-width="27" /></g></g><g class="systemMilestoneEnd i1ba65kw" /><g class="ending systemMilestone"><g class="voltaBracket"><text x="19942" y="720" font-size="0px"><tspan class="text"><tspan font-size="405px">1</tspan></tspan></text><path d="M19869 394 L21614 394" stroke-width="13" stroke-linecap="square" /><path d="M19869 394 L19869 720" stroke-width="13" stroke-linecap="square" /><path d="M21614 394 L21614 720" stroke-width="13" stroke-linecap="square" /></g></g><g class="measure"><g class="staff"><path d="M19882 1041 L21619 1041" stroke-width="13" /><path d="M19882 1221 L21619 1221" stroke-width="13" /><path d="M19882 1401 L21619 1401" stroke-width="13" /><path d="M19882 1581 L21619 1581" stroke-width="13" /><path d="M19882 1761 L21619 1761" stroke-width="13" /><g class="layer"><g id="n50" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(20062, 1491) scale(0.72, 0.72)" /></g><g class="stem"><path d="M20279 1463 L20279 861" stroke-width="18" /></g></g></g></g><g class="staff"><path d="M19882 2661 L21619 2661" stroke-width="13" /><path d="M19882 2841 L21619 2841" stroke-width="13" /><path d="M19882 3021 L21619 3021" stroke-width="13" /><path d="M19882 3201 L21619 3201" stroke-width="13" /><path d="M19882 3381 L21619 3381" stroke-width="13" /><g class="layer"><g class="beam"><polygon points="20062,3921 20712,3741 20712,3651 20062,3831" /><polygon points="20062,3786 20387,3696 20387,3606 20062,3696" /><polygon points="20387,3696 20712,3606 20712,3516 20387,3606" /><g id="n51" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(20062, 3291) scale(0.72, 0.72)" /></g><g class="stem"><path d="M20071 3319 L20071 3903" stroke-width="18" /></g></g><g id="n52" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(20378, 2931) scale(0.72, 0.72)" /></g><g class="stem"><path d="M20387 2959 L20387 3813" stroke-width="18" /></g></g><g id="n53" class="note"><g class="notehead"><use href="#E0A4-vpgpnk4" transform="translate(20694, 2661) scale(0.72, 0.72)" /></g><g class="stem"><path d="M20703 2689 L20703 3723" stroke-width="18" /></g></g></g><g class="rest"><use href="#E4E7-vpgpnk4" transform="translate(21004, 3021) scale(0.72, 0.72)" /></g></g></g><g class="barLine"><path d="M21444 1041 L21444 1761" stroke-width="27" /><path d="M21574 1041 L21574 1761" stroke-width="90" /><use href="#E044-vpgpnk4" transform="translate(21327, 1311) scale(0.72, 0.72)" /><use href="#E044-vpgpnk4" transform="translate(21327, 1491) scale(0.72, 0.72)" /><path d="M21444 2661 L21444 3381" stroke-width="27" /><path d="M21574 2661 L21574 3381" stroke-width="90" /><use href="#E044-vpgpnk4" transform="translate(21327, 2931) scale(0.72, 0.72)" /><use href="#E044-vpgpnk4" transform="translate(21327, 3111) scale(0.72, 0.72)" /><path d="M21444 1761 L21444 2661" stroke-width="27" /><path d="M21574 1761 L21574 2661" stroke-width="90" /></g></g><g class="systemMilestoneEnd j1o10km0" /><g class="systemMilestoneEnd ijvaiw" /></g><g class="pageMilestoneEnd g11hxrs7" /><g class="pageMilestoneEnd f1k0p5wh" /></g></svg></svg>
+<i class="head" id="head"></i></div></div>
+<div class="bar"><div class="wrap">
+    <p class="say" id="say" role="status">Cliquez sur la touche marquée d’un point bleu.</p>
+    <button type="button" id="listen" class="main">Écouter</button>
+    <button type="button" id="restart">Recommencer</button>
+</div></div>
+<canvas id="keys" aria-label="Clavier de piano. Les notes à jouer descendent vers leurs touches. Au clavier de l’ordinateur, la rangée de Q à M joue les touches blanches à partir du do."></canvas>
+
+<main>
+<section><div class="wrap">
+    <h2>Für Elise en entier, sur votre piano</h2>
+    <p class="lead">La partition gravée, les notes qui descendent, votre clavier. La main droite est en bleu, la gauche en orange. Chaque touche est jugée au moment où elle est enfoncée.</p>
+    <figure class="shot">
+        <img src="images/partition.webp" width="2000" height="1294" loading="lazy" alt="La fenêtre de Partition : les notes déjà jouées sont vertes, une fausse note est marquée d’une croix à la première mesure, la cascade descend vers un clavier de 88 touches et le parcours de travail est affiché à droite.">
+        <figcaption>À la première mesure, un ré dièse joué à la place d’un ré : la croix reste à la hauteur jouée.</figcaption>
+    </figure>
+</div></section>
+
+<section class="shade"><div class="wrap">
+    <h2>Trois façons d’avancer</h2>
+    <dl class="modes">
+        <div><dt>Écouter</dt><dd>L’application joue le passage, sur votre piano s’il accepte le MIDI, sinon sur le Mac.</dd></div>
+        <div><dt>Attente</dt><dd>La partition s’arrête à chaque note jusqu’à ce que les bonnes touches soient jouées. Vous prenez le temps qu’il faut.</dd></div>
+        <div><dt>Rythme</dt><dd>La partition avance seule, de 30 à 120 % du tempo. Vous savez si vous êtes en avance ou en retard, et de combien.</dd></div>
+    </dl>
+    <ul class="marks" aria-label="Ce que l’application écrit sur la partition">
+        <li><svg viewBox="0 0 34 26" aria-hidden="true"><ellipse cx="17" cy="13" rx="8" ry="5.500" transform="rotate(-22 17 13)" fill="#1ba37a"/></svg>juste</li>
+        <li><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M11 7l12 12M23 7L11 19" stroke="#a8126f" stroke-width="2.600"/></svg>fausse</li>
+        <li><svg viewBox="0 0 34 26" aria-hidden="true"><ellipse cx="17" cy="13" rx="7" ry="4.800" transform="rotate(-22 17 13)" fill="#a8126f"/><ellipse cx="17" cy="13" rx="13" ry="10" fill="none" stroke="#a8126f" stroke-width="1.500" stroke-dasharray="3 2.500"/></svg>manquée</li>
+        <li><svg viewBox="0 0 34 26" aria-hidden="true"><ellipse cx="14" cy="13" rx="8" ry="5.500" transform="rotate(-22 14 13)" fill="#1ba37a"/><path d="M26 9v8l6-4z" fill="#1ba37a"/></svg>en retard</li>
+    </ul>
+</div></section>
+
+<section><div class="wrap pair">
+    <div>
+        <h2>Un passage après l’autre</h2>
+        <p class="lead">Le morceau est découpé en 27 passages d’environ quatre mesures. Chacun se travaille en huit étapes.</p>
+        <ol class="stages"><li>Écouter</li><li>Main droite</li><li>Main gauche</li><li>Mains ensemble</li><li>En rythme à 60 %</li><li>En rythme à 80 %</li><li>Au tempo</li><li>Au tempo, sans aide</li></ol>
+        <p class="after">Vous jouez déjà le passage ? Réussissez une étape avancée deux fois de suite, et les précédentes sont acquises.</p>
+    </div>
+    <figure class="shot">
+        <img src="images/bilan.webp" width="1500" height="1042" loading="lazy" alt="Le bilan d’un passage : 27 notes justes sur 29, 44 % des notes sur le temps, 81 millisecondes de retard en moyenne, et les erreurs comptées par mesure.">
+        <figcaption>Après chaque passage, vous vous jugez d’abord. Le bilan propose ensuite de travailler en boucle les mesures où les erreurs se concentrent, ou de vous réécouter.</figcaption>
+    </figure>
+</div></section>
+
+<section class="shade"><div class="wrap">
+    <h2>Ce que dit la recherche, et ce qu’elle ne dit pas</h2>
+    <p class="lead">Les choix de travail s’appuient sur dix-huit études. Plusieurs portent sur de petits groupes et certaines se contredisent.</p>
+    <table>
+        <thead><tr><th>Constat</th><th>Dans Partition</th><th>Réserve</th></tr></thead>
+        <tbody>
+        <tr><td data-label="Constat">La part d’essais corrects prédit mieux la rétention que le temps passé.</td><td data-label="Dans Partition">Une étape se valide sur la justesse, jamais sur la durée.</td><td data-label="Réserve">Étude d’observation, avec des pianistes avancés.</td></tr>
+        <tr><td data-label="Constat">Les notes en cascade améliorent la justesse immédiate.</td><td data-label="Dans Partition">Elles sont là au début, puis disparaissent à la dernière étape.</td><td data-label="Réserve">Le transfert vers la lecture de la portée n’est pas démontré.</td></tr>
+        <tr><td data-label="Constat">Alterner les passages aide dans une étude, nuit dans une autre.</td><td data-label="Dans Partition">L’alternance n’est pas imposée.</td><td data-label="Réserve">La question reste ouverte.</td></tr>
+        </tbody>
+    </table>
+    <p class="after"><a href="https://github.com/ambroise-leclerc/Partition/blob/main/docs/PEDAGOGIE.md">Toutes les références et leurs réserves</a></p>
+</div></section>
+
+<section><div class="wrap pair">
+    <div>
+        <h2>Et vos propres partitions</h2>
+        <p class="lead">Importez un fichier MusicXML : il est gravé, découpé en passages et prêt à travailler. S’il contient des doigtés, ils s’affichent aussi sur la cascade.</p>
+        <p class="lead">Des gammes doigtées et des exercices de lecture, renouvelés à chaque fois, complètent l’ensemble. Vos partitions et votre journal de travail restent sur votre Mac.</p>
+        <p class="after"><a href="https://github.com/ambroise-leclerc/Partition/blob/main/docs/SOURCES.md">Où trouver des partitions libres</a></p>
+    </div>
+    <figure class="shot">
+        <img src="images/gamme.webp" width="1500" height="1167" loading="lazy" alt="La gamme de la mineur aux deux mains : les doigtés sont écrits sur la partition et sur les notes de la cascade.">
+        <figcaption>La gamme de la mineur, doigtés compris.</figcaption>
+    </figure>
+</div></section>
+
+<section class="dark" id="construire"><div class="wrap pair">
+    <div>
+        <h2>Construire l’application</h2>
+        <p class="lead">Partition se compile depuis ses sources, sur un Mac Apple Silicon. Il n’y a pas encore de version à télécharger.</p>
+        <a class="go" href="https://github.com/ambroise-leclerc/Partition">Voir le code sur GitHub</a>
+    </div>
+    <div>
+<pre><code>brew install cmake ninja llvm
+git clone https://github.com/ambroise-leclerc/Partition.git
+cd Partition
+cmake --preset mac
+cmake --build --preset mac
+open build/Partition.app</code></pre>
+        <ul style="margin-top:28px">
+            <li>C++23 avec modules, fenêtre <a href="https://github.com/BareNative/WebFront">WebFront</a>, compilation accélérée par <a href="https://github.com/ambroise-leclerc/cppmcache">cppmcache</a>.</li>
+            <li>Limites actuelles : pas de doigtés dans l’édition de Für Elise fournie ; les nuances et la pédale ne sont pas jugées.</li>
+        </ul>
+    </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+    <p>Partition est un logiciel libre sous licence <a href="https://github.com/ambroise-leclerc/Partition/blob/main/LICENSE">CeCILL 2.1</a>.</p>
+    <p>Für Elise : édition Breitkopf &amp; Härtel de 1888, saisie par Stelios Samelis pour <a href="https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931">Mutopia</a>, domaine public. Gravure : <a href="https://www.verovio.org">Verovio</a>, LGPL 3.0.</p>
+</div></footer>
+
+<script>
+// The wait mode of the application, reduced to the right hand of the first bars.
+'use strict';
+const notes = [["n1",76,0,120,0],["n2",75,120,120,0],["n3",76,240,120,0],["n4",75,360,120,0],["n5",76,480,120,0],["n6",71,600,120,0],["n7",74,720,120,0],["n8",72,840,120,0],["n9",69,960,240,0],["n13",45,960,120,1],["n14",52,1080,120,1],["n15",57,1200,120,1],["n10",60,1320,120,0],["n11",64,1440,120,0],["n12",69,1560,120,0],["n16",71,1680,240,0],["n20",40,1680,120,1],["n21",52,1800,120,1],["n22",56,1920,120,1],["n17",64,2040,120,0],["n18",68,2160,120,0],["n19",71,2280,120,0],["n23",72,2400,240,0],["n27",45,2400,120,1],["n28",52,2520,120,1],["n29",57,2640,120,1],["n24",64,2760,120,0],["n25",76,2880,120,0],["n26",75,3000,120,0],["n30",76,3120,120,0],["n31",75,3240,120,0],["n32",76,3360,120,0],["n33",71,3480,120,0],["n34",74,3600,120,0],["n35",72,3720,120,0],["n36",69,3840,240,0],["n40",45,3840,120,1],["n41",52,3960,120,1],["n42",57,4080,120,1],["n37",60,4200,120,0],["n38",64,4320,120,0],["n39",69,4440,120,0],["n43",71,4560,240,0],["n47",40,4560,120,1],["n48",52,4680,120,1],["n49",56,4800,120,1],["n44",64,4920,120,0],["n45",72,5040,120,0],["n46",71,5160,120,0],["n50",69,5280,480,0],["n51",45,5280,120,1],["n52",52,5400,120,1],["n53",57,5520,120,1]].map(([id, pitch, at, length, left]) => ({id, pitch, at, length, left: left === 1}));
+const end = 5760, names = ['do', 'do♯', 'ré', 'ré♯', 'mi', 'fa', 'fa♯', 'sol', 'sol♯', 'la', 'la♯', 'si'];
+const isBlack = (p) => [1, 3, 6, 8, 10].includes(p % 12), find = (id) => document.getElementById(id);
+const mine = notes.filter((n) => !n.left).sort((a, b) => a.at - b.at), all = [...notes].sort((a, b) => a.at - b.at);
+const sheet = find('sheet'), page = sheet.firstElementChild, head = find('head'), say = find('say'), listenButton = find('listen'), canvas = find('keys'), c = canvas.getContext('2d');
+const ticksPerSecond = 72 * .75 * 480 / 60;
+let step = 0, position = 0, played = -1, listening = false, faults = 0, last = 0, finished = false;
+const lit = new Map();         // pitch: {color, until}
+
+// ----- sound -----
+let audio;
+function sound(pitch, strength) {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') audio.resume();
+    const now = audio.currentTime, frequency = 440 * 2 ** ((pitch - 69) / 12), out = audio.createGain(), ring = 2.4 * 2 ** ((60 - pitch) / 30);
+    out.gain.value = strength * .2;
+    out.connect(audio.destination);
+    [1, .45, .22, .1, .05].forEach((level, i) => {
+        const o = audio.createOscillator(), g = audio.createGain(), stop = ring / (1 + i * .7);
+        o.frequency.value = frequency * (i + 1) * Math.sqrt(1 + .0004 * (i + 1) ** 2);
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(level, now + .004);
+        g.gain.exponentialRampToValueAtTime(.0001, now + stop);
+        o.connect(g).connect(out);
+        o.start(now);
+        o.stop(now + stop);
+    });
+}
+
+// ----- the score -----
+const placeOf = (note) => {
+    const box = find(note.id).querySelector('.notehead').getBoundingClientRect(), origin = page.getBoundingClientRect();
+    return {x: box.left + box.width / 2 - origin.left, y: box.top + box.height / 2 - origin.top};
+};
+const staffStep = (pitch) => Math.floor(pitch / 12) * 7 + [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6][pitch % 12];
+let stops = [], heightOf = () => 0;
+function measure() {
+    stops = [...new Map(all.map((n) => [n.at, placeOf(n).x]))].map(([at, x]) => ({at, x}));
+    stops.push({at: end, x: stops.at(-1).x + 52});
+    const high = mine.find((n) => n.pitch === 76), low = mine.find((n) => n.pitch === 60), a = placeOf(high).y, b = placeOf(low).y;
+    heightOf = (pitch) => b + (a - b) * (staffStep(pitch) - staffStep(60)) / (staffStep(76) - staffStep(60));
+}
+function xAt(at) {
+    const i = Math.max(1, stops.findIndex((s) => s.at >= at)), before = stops[i - 1], after = stops[i];
+    return before.x + (after.x - before.x) * Math.min(1, Math.max(0, (at - before.at) / (after.at - before.at)));
+}
+const mark = (note, kind) => find(note.id).setAttribute('class', `note ${kind} ${note.left ? 'l' : 'r'}`);
+function cross(pitch) {
+    const node = document.createElement('i');
+    node.className = 'cross';
+    node.style.left = `${xAt(position)}px`;
+    node.style.top = `${heightOf(pitch)}px`;
+    page.append(node);
+}
+
+// ----- playing -----
+function reset(listen) {
+    step = 0; position = 0; played = -1; faults = 0; finished = false; listening = listen;
+    page.querySelectorAll('.cross').forEach((node) => node.remove());
+    all.forEach((n) => mark(n, ''));
+    listenButton.textContent = listen ? 'Arrêter' : 'Écouter';
+    tell();
+}
+const tell = (text) => { say.innerHTML = text ?? (listening ? 'La page joue. À vous ensuite.' : step ? `Note suivante : <b>${names[mine[step].pitch % 12]}</b>` : 'Commencez par le <b>mi</b> marqué d’un point : souris, doigt, ou rangée Q à M de votre clavier.'); };
+const flash = (pitch, color, time = 260) => lit.set(pitch, {color, until: performance.now() + time});
+function accompany(to) {      // what the page plays, up to there
+    for (const n of all) {
+        if (n.at <= played || n.at > to || !(n.left || listening)) continue;
+        sound(n.pitch, n.left ? .55 : .85);
+        flash(n.pitch, n.left ? '#d9771f' : '#4c9bff');
+        mark(n, 'now');
+        setTimeout(() => { if (find(n.id).classList.contains('now')) mark(n, ''); }, 320);
+    }
+    played = Math.max(played, to);
+}
+function finish() {
+    finished = true;
+    const wasListening = listening;
+    listening = false;
+    listenButton.textContent = 'Écouter';
+    tell(wasListening ? 'À vous : commencez par le <b>mi</b>.' : faults ? `Vous êtes au bout, avec ${faults} fausse${faults > 1 ? 's' : ''} note${faults > 1 ? 's' : ''}. Dans l’application, ces mesures repasseraient en boucle.` : 'Sans une faute. Dans l’application, l’étape suivante serait la main gauche.');
+    if (wasListening) { step = 0; position = 0; played = -1; }
+}
+function press(pitch) {
+    if (listening) reset(false);
+    if (finished && pitch === mine[0].pitch) reset(false);
+    sound(pitch, .85);
+    const wanted = mine[step];
+    if (!wanted) return;
+    if (pitch !== wanted.pitch) {
+        flash(pitch, '#ff5c9e');
+        if (!step) return;            // nothing is judged before the first note
+        ++faults;
+        cross(pitch);
+        return tell(`C’était ${names[pitch % 12]}. On attend <b>${names[wanted.pitch % 12]}</b>.`);
+    }
+    flash(pitch, '#35b487');
+    mark(wanted, 'ok');
+    position = Math.max(position, wanted.at);
+    accompany(position);
+    ++step;
+    if (step < mine.length) tell();
+}
+find('restart').onclick = () => { reset(false); sheet.scrollTo({left: 0}); };
+listenButton.onclick = () => { const begin = !listening; reset(begin); if (begin) accompany(0); };
+
+const codes = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ', 'KeyK', 'KeyO', 'KeyL', 'KeyP', 'Semicolon'];
+addEventListener('keydown', (e) => {
+    const key = codes.indexOf(e.code);
+    if (key < 0 || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    press(60 + key);
+});
+
+// ----- the cascade and the keys -----
+let width = 0, height = 0, keyTop = 0, white = 0, low = 36, high = 83, keys = [];
+function layout() {
+    const ratio = devicePixelRatio || 1;
+    width = canvas.clientWidth; height = canvas.clientHeight;
+    canvas.width = width * ratio; canvas.height = height * ratio;
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    [low, high] = width < 700 ? [60, 76] : [36, 83];
+    keyTop = height - (width < 700 ? 130 : 128);
+    keys = [];
+    const whites = []; for (let p = low; p <= high; ++p) if (!isBlack(p)) whites.push(p);
+    white = width / whites.length;
+    whites.forEach((pitch, i) => keys.push({pitch, x: i * white, w: white, black: false}));
+    for (let p = low; p <= high; ++p) if (isBlack(p)) { const x = (whites.indexOf(p - 1) + 1) * white; keys.push({pitch: p, x: x - white * .3, w: white * .6, black: true}); }
+    measure();
+}
+canvas.addEventListener('pointerdown', (e) => {
+    const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+    if (y < keyTop) return;
+    const hit = keys.filter((k) => x >= k.x && x < k.x + k.w && (!k.black || y < keyTop + (height - keyTop) * .62)).at(-1);
+    if (hit) press(hit.pitch);
+});
+const rounded = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, Math.min(r, h / 2)); c.fill(); };
+function draw(time) {
+    c.fillStyle = '#12161c'; c.fillRect(0, 0, width, height);
+    for (const k of keys) if (k.black) { c.fillStyle = '#ffffff06'; c.fillRect(k.x, 0, k.w, keyTop); }
+    const scale = keyTop / 1100, size = Math.min(13, white * .42);
+    c.textAlign = 'center';
+    for (const n of all) {
+        const k = keys.find((key) => key.pitch === n.pitch), bottom = keyTop - (n.at - position) * scale, top = bottom - n.length * scale;
+        if (!k || top > keyTop || bottom < 0 || (!n.left && mine.indexOf(n) < step)) continue;
+        c.save(); c.beginPath(); c.rect(0, 0, width, keyTop); c.clip();
+        c.fillStyle = n.left ? '#d9771f' : '#4c9bff';
+        rounded(k.x + 1.5, top + 1, k.w - 3, bottom - top - 2, 5);
+        c.fillStyle = '#0c1016'; c.font = `600 ${k.black ? size * .72 : size}px system-ui`;
+        c.fillText(names[n.pitch % 12], k.x + k.w / 2, (top + bottom) / 2 + size * .35);
+        c.restore();
+    }
+    const wanted = listening || finished ? (finished ? mine[0] : null) : mine[step];
+    for (const k of keys) {
+        const light = lit.get(k.pitch), on = light && light.until > time, h = (height - keyTop) * (k.black ? .62 : 1);
+        c.fillStyle = on ? light.color : k.black ? '#191c22' : '#f3f1ea';
+        if (k.black) rounded(k.x, keyTop - 4, k.w, h + 4, 4); else c.fillRect(k.x + .5, keyTop, k.w - 1, h);
+        if (!k.black && white > 24) { c.fillStyle = on ? '#0c1016' : '#6b675e'; c.font = `${Math.min(12, white * .34)}px system-ui`; c.fillText(names[k.pitch % 12], k.x + k.w / 2, height - 9); }
+        if (wanted?.pitch === k.pitch) { c.fillStyle = '#4c9bff'; c.beginPath(); c.arc(k.x + k.w / 2, keyTop + h - (k.black ? 14 : 34), Math.min(8, k.w * .28), 0, 7); c.fill(); }
+    }
+    c.fillStyle = '#8a2838'; c.fillRect(0, keyTop - 2, width, 3);
+}
+function frame(time) {
+    requestAnimationFrame(frame);
+    const passed = Math.min(.1, (time - last) / 1000);
+    last = time;
+    if (listening || (step > 0 && !finished)) {
+        const limit = listening || step >= mine.length ? end : mine[step].at;
+        const next = Math.min(limit, position + passed * ticksPerSecond);
+        // What falls with an awaited note stays silent until it is played.
+        accompany(!listening && step < mine.length && next >= limit ? limit - 1 : next);
+        position = next;
+        if (position >= end) finish();
+    }
+    const x = xAt(position);
+    head.style.transform = `translateX(${x}px)`;
+    if (page.offsetWidth > sheet.clientWidth && (listening || step > 0)) sheet.scrollLeft = Math.max(0, x - sheet.clientWidth * .4);
+    draw(time);
+}
+new ResizeObserver(layout).observe(canvas);
+layout();
+reset(false);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

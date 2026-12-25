@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Partition : apprendre le piano, avec une partition qui vous suit</title>
-<meta name="description" content="Application libre pour macOS : branchez votre piano en USB, jouez Für Elise, et voyez chaque note s'écrire sur la partition.">
+<meta name="description" content="Application libre : branchez votre piano en USB, choisissez une partition parmi plus de mille, et voyez chaque note que vous jouez s'écrire sur la portée.">
 <link rel="canonical" href="https://ambroise-leclerc.github.io/Partition/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Partition">
-<meta property="og:description" content="Jouez la première note, la partition vous suit. Application libre pour macOS.">
+<meta property="og:description" content="Jouez la première note, la partition vous suit. Application libre pour apprendre le piano.">
 <meta property="og:url" content="https://ambroise-leclerc.github.io/Partition/">
 <meta property="og:image" content="https://ambroise-leclerc.github.io/Partition/images/apercu.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -119,10 +119,10 @@ footer .wrap { padding: 28px 0 44px; display: grid; gap: 8px; }
 </head>
 <body>
 <header class="wrap">
-    <div class="top"><strong>Partition</strong><nav><a href="#construire">Construire</a><a href="https://github.com/ambroise-leclerc/Partition">Code source</a></nav></div>
+    <div class="top"><strong>Partition</strong><nav><a href="#construire">Installer</a><a href="https://github.com/ambroise-leclerc/Partition">Code source</a></nav></div>
     <div class="intro">
         <h1>Jouez la première note, la partition vous suit.</h1>
-        <p>Partition est une application libre pour macOS. Elle écoute le piano branché en USB et écrit sur la portée ce que vous jouez. Voici le début de Für Elise : essayez la main droite, la page joue la gauche.</p>
+        <p>Partition est une application libre pour apprendre le piano. Elle écoute l’instrument branché en USB et écrit sur la portée ce que vous jouez. Essayez ici la main droite du début de Für Elise : la page joue la gauche.</p>
     </div>
 </header>
 
@@ -138,18 +138,18 @@ footer .wrap { padding: 28px 0 44px; display: grid; gap: 8px; }
 
 <main>
 <section><div class="wrap">
-    <h2>Für Elise en entier, sur votre piano</h2>
-    <p class="lead">La partition gravée, les notes qui descendent, votre clavier. La main droite est en bleu, la gauche en orange. Chaque touche est jugée au moment où elle est enfoncée.</p>
+    <h2>La partition, les notes qui descendent, votre clavier</h2>
+    <p class="lead">Tout est sur le même écran. La main droite est en bleu, la gauche en orange. Chaque note que vous jouez passe au vert si elle est juste ; sinon, une croix montre la touche que vous avez enfoncée.</p>
     <figure class="shot">
-        <img src="images/partition.webp" width="2000" height="1294" loading="lazy" alt="La fenêtre de Partition : les notes déjà jouées sont vertes, une fausse note est marquée d’une croix à la première mesure, la cascade descend vers un clavier de 88 touches et le parcours de travail est affiché à droite.">
-        <figcaption>À la première mesure, un ré dièse joué à la place d’un ré : la croix reste à la hauteur jouée.</figcaption>
+        <img src="images/partition.webp" width="2000" height="1292" loading="lazy" alt="La fenêtre de Partition : les notes déjà jouées sont vertes, une fausse note est marquée d’une croix à la deuxième mesure, les notes suivantes descendent vers le clavier et le parcours de travail est affiché à droite.">
+        <figcaption>Le premier prélude du Clavier bien tempéré de Bach. À la deuxième mesure, un mi joué à la place d’un fa : la croix reste à la hauteur jouée.</figcaption>
     </figure>
 </div></section>
 
 <section class="shade"><div class="wrap">
     <h2>Trois façons d’avancer</h2>
     <dl class="modes">
-        <div><dt>Écouter</dt><dd>L’application joue le passage, sur votre piano s’il accepte le MIDI, sinon sur le Mac.</dd></div>
+        <div><dt>Écouter</dt><dd>L’application joue le passage, sur votre piano s’il accepte le MIDI, sinon sur votre appareil.</dd></div>
         <div><dt>Attente</dt><dd>La partition s’arrête à chaque note jusqu’à ce que les bonnes touches soient jouées. Vous prenez le temps qu’il faut.</dd></div>
         <div><dt>Rythme</dt><dd>La partition avance seule, de 30 à 120 % du tempo. Vous savez si vous êtes en avance ou en retard, et de combien.</dd></div>
     </dl>
@@ -164,12 +164,12 @@ footer .wrap { padding: 28px 0 44px; display: grid; gap: 8px; }
 <section><div class="wrap pair">
     <div>
         <h2>Un passage après l’autre</h2>
-        <p class="lead">Le morceau est découpé en 27 passages d’environ quatre mesures. Chacun se travaille en huit étapes.</p>
+        <p class="lead">Le morceau est découpé en passages d’environ quatre mesures. Chacun se travaille en huit étapes.</p>
         <ol class="stages"><li>Écouter</li><li>Main droite</li><li>Main gauche</li><li>Mains ensemble</li><li>En rythme à 60 %</li><li>En rythme à 80 %</li><li>Au tempo</li><li>Au tempo, sans aide</li></ol>
         <p class="after">Vous jouez déjà le passage ? Réussissez une étape avancée deux fois de suite, et les précédentes sont acquises.</p>
     </div>
     <figure class="shot">
-        <img src="images/bilan.webp" width="1500" height="1042" loading="lazy" alt="Le bilan d’un passage : 27 notes justes sur 29, 44 % des notes sur le temps, 81 millisecondes de retard en moyenne, et les erreurs comptées par mesure.">
+        <img src="images/bilan.webp" width="1500" height="904" loading="lazy" alt="Le bilan d’un passage : 96 % de justesse, deux fausses notes, et les erreurs comptées par mesure.">
         <figcaption>Après chaque passage, vous vous jugez d’abord. Le bilan propose ensuite de travailler en boucle les mesures où les erreurs se concentrent, ou de vous réécouter.</figcaption>
     </figure>
 </div></section>
@@ -188,23 +188,32 @@ footer .wrap { padding: 28px 0 44px; display: grid; gap: 8px; }
     <p class="after"><a href="https://github.com/ambroise-leclerc/Partition/blob/main/docs/PEDAGOGIE.md">Toutes les références et leurs réserves</a></p>
 </div></section>
 
+<section><div class="wrap">
+    <h2>Plus de mille partitions à portée de main</h2>
+    <p class="lead">Cherchez un titre, un compositeur ou un opus, ou parcourez le catalogue par époque, genre, thème, niveau et durée. Un clic télécharge la partition et l’ouvre. À l’ouverture suivante, vous la retrouvez.</p>
+    <figure class="shot">
+        <img src="images/catalogue.webp" width="2000" height="1292" loading="lazy" alt="Le catalogue : une frise place les compositeurs dans leur époque, des filtres trient par niveau et par genre, et les partitions trouvées sont affichées en dessous.">
+        <figcaption>Les pièces faciles de l’époque romantique. Ces partitions sont libres de droits et ont été saisies par des musiciens bénévoles.</figcaption>
+    </figure>
+</div></section>
+
 <section><div class="wrap pair">
     <div>
         <h2>Et vos propres partitions</h2>
-        <p class="lead">Importez un fichier MusicXML : il est gravé, découpé en passages et prêt à travailler. S’il contient des doigtés, ils s’affichent aussi sur la cascade.</p>
-        <p class="lead">Des gammes doigtées et des exercices de lecture, renouvelés à chaque fois, complètent l’ensemble. Vos partitions et votre journal de travail restent sur votre Mac.</p>
+        <p class="lead">Déposez un fichier MusicXML dans la fenêtre : la partition s’affiche, découpée en passages et prête à travailler. Si elle contient des doigtés, ils apparaissent aussi sur les notes qui descendent.</p>
+        <p class="lead">Des gammes doigtées et des exercices de lecture, renouvelés à chaque fois, complètent l’ensemble. Vos partitions et votre journal de travail restent sur votre appareil.</p>
         <p class="after"><a href="https://github.com/ambroise-leclerc/Partition/blob/main/docs/SOURCES.md">Où trouver des partitions libres</a></p>
     </div>
     <figure class="shot">
-        <img src="images/gamme.webp" width="1500" height="1167" loading="lazy" alt="La gamme de la mineur aux deux mains : les doigtés sont écrits sur la partition et sur les notes de la cascade.">
+        <img src="images/gamme.webp" width="1500" height="969" loading="lazy" alt="La gamme de la mineur aux deux mains : les doigtés sont écrits sur la partition et sur les notes qui descendent.">
         <figcaption>La gamme de la mineur, doigtés compris.</figcaption>
     </figure>
 </div></section>
 
 <section class="dark" id="construire"><div class="wrap pair">
     <div>
-        <h2>Construire l’application</h2>
-        <p class="lead">Partition se compile depuis ses sources, sur un Mac Apple Silicon. Il n’y a pas encore de version à télécharger.</p>
+        <h2>Installer l’application</h2>
+        <p class="lead">Il n’y a pas encore de version prête à installer : Partition se compile depuis ses sources, comme ici sur un Mac. Elle fonctionne aussi sous Linux et sur le simulateur d’iPhone ; les versions Android et Windows restent à essayer.</p>
         <a class="go" href="https://github.com/ambroise-leclerc/Partition">Voir le code sur GitHub</a>
     </div>
     <div>
@@ -216,7 +225,7 @@ cmake --build --preset mac
 open build/Partition.app</code></pre>
         <ul style="margin-top:28px">
             <li>C++23 avec modules, fenêtre <a href="https://github.com/BareNative/WebFront">WebFront</a>, compilation accélérée par <a href="https://github.com/ambroise-leclerc/cppmcache">cppmcache</a>.</li>
-            <li>Limites actuelles : pas de doigtés dans l’édition de Für Elise fournie ; les nuances et la pédale ne sont pas jugées.</li>
+            <li>Les nuances et la pédale ne sont pas encore évaluées.</li>
         </ul>
     </div>
 </div></section>
@@ -224,7 +233,7 @@ open build/Partition.app</code></pre>
 
 <footer><div class="wrap">
     <p>Partition est un logiciel libre sous licence <a href="https://github.com/ambroise-leclerc/Partition/blob/main/LICENSE">CeCILL 2.1</a>.</p>
-    <p>Für Elise : édition Breitkopf &amp; Härtel de 1888, saisie par Stelios Samelis pour <a href="https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931">Mutopia</a>, domaine public. Gravure : <a href="https://www.verovio.org">Verovio</a>, LGPL 3.0.</p>
+    <p>Für Elise : édition Breitkopf &amp; Härtel de 1888, saisie par Stelios Samelis pour <a href="https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931">Mutopia</a>, domaine public. Dessin des partitions : <a href="https://www.verovio.org">Verovio</a>, LGPL 3.0. <a href="https://github.com/ambroise-leclerc/Partition/blob/main/docs/SOURCES.md">Toutes les sources</a>.</p>
 </div></footer>
 
 <script>
@@ -370,7 +379,7 @@ const rounded = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, Math
 function draw(time) {
     c.fillStyle = '#12161c'; c.fillRect(0, 0, width, height);
     for (const k of keys) if (k.black) { c.fillStyle = '#ffffff06'; c.fillRect(k.x, 0, k.w, keyTop); }
-    const scale = keyTop / 1100, size = Math.min(13, white * .42);
+    const scale = keyTop / 786, size = Math.min(13, white * .42);
     c.textAlign = 'center';
     for (const n of all) {
         const k = keys.find((key) => key.pitch === n.pitch), bottom = keyTop - (n.at - position) * scale, top = bottom - n.length * scale;

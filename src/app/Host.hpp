@@ -13,6 +13,7 @@
 #include <tuple>
 #include <vector>
 
+import partition.library;
 import partition.studio;
 
 #define PARTITION_FIELD(member) field(#member, &T::member)
@@ -22,6 +23,12 @@ struct webfront::bridge::Struct<partition::PieceView> {
     using T                                = partition::PieceView;
     static constexpr std::string_view name = "Piece";
     static constexpr auto fields = std::tuple{PARTITION_FIELD(id), PARTITION_FIELD(title), PARTITION_FIELD(composer), PARTITION_FIELD(imported)};
+};
+template <>
+struct webfront::bridge::Struct<partition::CatalogueEntry> {
+    using T                                = partition::CatalogueEntry;
+    static constexpr std::string_view name = "CatalogueEntry";
+    static constexpr auto fields = std::tuple{PARTITION_FIELD(id), PARTITION_FIELD(title), PARTITION_FIELD(composer)};
 };
 template <>
 struct webfront::bridge::Struct<partition::ScoreView> {
@@ -41,7 +48,7 @@ struct webfront::bridge::Struct<partition::TimelineView> {
     static constexpr auto fields =
         std::tuple{PARTITION_FIELD(at), PARTITION_FIELD(duration), PARTITION_FIELD(pitch), PARTITION_FIELD(hand), PARTITION_FIELD(note), PARTITION_FIELD(bar), PARTITION_FIELD(mine),
                    PARTITION_FIELD(visitBar), PARTITION_FIELD(visitAt), PARTITION_FIELD(visitLength), PARTITION_FIELD(beatAt), PARTITION_FIELD(beatStrong), PARTITION_FIELD(length),
-                   PARTITION_FIELD(start), PARTITION_FIELD(tempo)};
+                   PARTITION_FIELD(start), PARTITION_FIELD(tempo), PARTITION_FIELD(tempoAt), PARTITION_FIELD(tempoValue)};
 };
 template <>
 struct webfront::bridge::Struct<partition::Request> {
@@ -99,17 +106,26 @@ struct webfront::bridge::Struct<partition::DevicesView> {
 
 namespace partition::app {
 
-/// Where the scores and Verovio's data are: in the bundle, or in the sources when the program runs from its build directory.
-/// PARTITION_DATA, PARTITION_SILENT and PARTITION_INSTRUMENT are for tests:
-/// another user folder, no sound at all, and a single instrument (the virtual piano, not the one somebody is playing).
+/// Where the scores, the catalogue and Verovio's data are: beside the installed program, or in the sources when it runs from its
+/// build directory. PARTITION_DATA, PARTITION_SILENT and PARTITION_INSTRUMENT are for tests: another user folder, no sound at all, and a single instrument (the virtual piano, not the one somebody is playing).
 [[nodiscard]] Paths paths();
+
+/// What every version of the application shares: the window, and where the page may go. It reads the scores of the catalogue
+/// from these two addresses (ui/catalogue.ts), and nothing else outside the application.
+[[nodiscard]] inline webfront::WebFrontConfig configuration() {
+    webfront::WebFrontConfig config{.window = {.title = "Partition", .width = 1440, .height = 900, .minimumWidth = 360, .minimumHeight = 480, .rememberAs = "partition"}};
+    config.contentPolicy.contentSecurityPolicy =
+        "default-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:* https://raw.githubusercontent.com https://cdn.jsdelivr.net; "
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'";
+    return config;
+}
 
 /// Opens a studio whose page is shown by `app`, any WebFront application. The studio must be destroyed before `app`.
 /// `callers`: who may use it; by default the page of the application's own window, nobody else.
 template <typename App>
-std::unique_ptr<Studio> connect(App& app, const webfront::callers::Requirement& mine = webfront::callers::localClient) {
+std::unique_ptr<Studio> connect(App& app, const Paths& files, const webfront::callers::Requirement& mine = webfront::callers::localClient) {
     // Positions replace one another; everything else is an event that the page must see.
-    auto studio = std::make_unique<Studio>(paths(), Listeners{
+    auto studio = std::make_unique<Studio>(files, Listeners{
         .state      = [&app](const StateView& state) { app.broadcast("partition.onState", {.maxPendingWrites = 2})(state); },
         .judgements = [&app](const JudgementsView& judgements) { app.broadcast("partition.onJudgements")(judgements); },
         .key        = [&app](int pitch, int velocity, int who) { app.broadcast("partition.onKey")(pitch, velocity, who); },
@@ -120,10 +136,14 @@ std::unique_ptr<Studio> connect(App& app, const webfront::callers::Requirement& 
     auto& s = *studio;
     app.cppFunction("studio.pieces", [&s] { return s.pieces(); }, mine);
     app.cppFunction("studio.open", [&s](std::string id) { return s.open(id); }, mine);
+    app.cppFunction("studio.openLast", [&s] { return s.openLast(); }, mine);
     app.cppFunction("studio.openReading", [&s](int clefs, int level, std::uint32_t seed) { return s.openReading(clefs, level, seed); }, mine);
     app.cppFunction("studio.openScale", [&s](std::string key) { return s.openScale(key); }, mine);
     app.cppFunction("studio.openBrokenChords", [&s] { return s.openBrokenChords(); }, mine);
     app.cppFunction("studio.import", [&s](std::string name, std::vector<std::uint8_t> bytes) { return s.import(name, bytes); }, mine);
+    app.cppFunction("studio.catalogue", [&s] { return s.catalogue(); }, mine);
+    app.cppFunction("studio.add", [&s](partition::CatalogueEntry entry, std::vector<std::uint8_t> bytes) { return s.add(entry, bytes); }, mine);
+    app.cppFunction("studio.remove", [&s](std::string id) { s.remove(id); }, mine);
     app.cppFunction("studio.engrave", [&s](double width, double zoom, bool continuous) { return s.engrave(width, zoom, continuous); }, mine);
     app.cppFunction("studio.prepare", [&s](Request request) { return s.prepare(request); }, mine);
     app.cppFunction("studio.play", [&s] { s.play(); }, mine);

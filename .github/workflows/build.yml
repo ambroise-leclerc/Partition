@@ -1,0 +1,123 @@
+# Builds the application for each system, and runs the tests where they can run.
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PARTITION_SILENT: 1
+
+jobs:
+  linux:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the compiler and the libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang clang-tools cmake ninja-build libasound2-dev libwebkitgtk-6.0-dev
+          clang --version; cmake --version
+      - run: cmake --preset linux
+      - run: cmake --build --preset linux
+      - run: ctest --preset linux
+      - name: Pack
+        run: DESTDIR="$PWD/out" cmake --install build --prefix /usr && tar czf partition-linux.tar.gz -C out usr
+      - uses: actions/upload-artifact@v4
+        with: {name: partition-linux, path: partition-linux.tar.gz}
+
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install llvm ninja
+      - run: cmake --preset mac
+      - run: cmake --build --preset mac
+      - run: ctest --preset mac
+      - run: ditto -c -k --keepParent build/Partition.app partition-mac.zip
+      - uses: actions/upload-artifact@v4
+        with: {name: partition-mac, path: partition-mac.zip}
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+      - run: cmake --preset windows
+      - run: cmake --build --preset windows
+      - run: ctest --preset windows
+      - run: cmake --install build --prefix out/Partition
+      - uses: actions/upload-artifact@v4
+        with: {name: partition-windows, path: out}
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install llvm ninja
+      - run: cmake --preset ios-simulator
+      - run: cmake --build --preset ios-simulator
+      - name: Start it on a simulator
+        run: |
+          device=$(xcrun simctl list devices available | sed -nE 's/^ *iPhone.*\(([0-9A-F-]{36})\).*/\1/p' | head -1)
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build-ios-simulator/Partition.app
+          xcrun simctl launch "$device" org.partition.app
+          sleep 20
+          xcrun simctl io "$device" screenshot partition-ios.png
+          xcrun simctl spawn "$device" launchctl list | grep org.partition.app
+      - uses: actions/upload-artifact@v4
+        with: {name: partition-ios-screenshot, path: partition-ios.png}
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GRADLE_VERSION: 9.9.4
+      NDK_VERSION: 30.0.14904198
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Gradle, the NDK, CMake and an emulator
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gradle.zip" "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
+          echo "$(curl -fsSL "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip.sha256")  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$manager" --licenses > /dev/null || true
+          "$manager" "ndk;$NDK_VERSION" "cmake;3.31.6" platform-tools emulator "platforms;android-35" "system-images;android-35;google_apis;x86_64" > /dev/null
+      - name: Fetch WebFront
+        run: |
+          revision=$(sed -nE 's/^set\(PARTITION_WEBFRONT_TAG "([0-9a-f]+)".*/\1/p' cmake/Dependencies.cmake)
+          git init -q "$RUNNER_TEMP/WebFront"
+          git -C "$RUNNER_TEMP/WebFront" fetch -q --depth 1 https://github.com/BareNative/WebFront.git "$revision"
+          git -C "$RUNNER_TEMP/WebFront" checkout -q FETCH_HEAD
+      - name: Build
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          "$RUNNER_TEMP/gradle-$GRADLE_VERSION/bin/gradle" -p platform/android -PwebfrontDir="$RUNNER_TEMP/WebFront" --console=plain :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: {name: partition-android, path: platform/android/app/build/outputs/apk/release/*.apk}
+      - name: Start it on an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          serial=$("$RUNNER_TEMP/WebFront/test/mobile/BootEmulator.sh")
+          adb -s "$serial" install platform/android/app/build/outputs/apk/release/*.apk
+          adb -s "$serial" shell am start -W -n org.partition.app/.PartitionActivity
+          sleep 30
+          adb -s "$serial" exec-out screencap -p > partition-android.png
+          adb -s "$serial" logcat -d -s AndroidRuntime DEBUG chromium | tail -60
+          adb -s "$serial" shell pidof org.partition.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: partition-android-screenshot, path: partition-android.png, if-no-files-found: ignore}

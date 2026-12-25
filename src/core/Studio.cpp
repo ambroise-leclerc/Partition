@@ -7,13 +7,19 @@ module;
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <exception>
 #include <expected>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
 #include <span>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -40,7 +46,7 @@ constexpr double syncPeriod   = .25;   // the page is told the position again
 constexpr double speedUp = .05, slowDown = .1, slowest = .3;
 constexpr double restartBelow = .8;
 constexpr double restBeforeStart = 1;   // seconds without a key after a stop: who plays on past the end is not starting again
-constexpr int    macSounds = 0, silence = -1;
+constexpr int    ownSounds = 0, silence = -1;
 constexpr int    replayMode = 3;
 constexpr std::string_view exercisePrefix = "exercice-";
 
@@ -58,7 +64,7 @@ struct Take {
 
 struct Studio::Impl {
     Impl(const Paths& paths, Listeners told)
-        : listeners(std::move(told)), library(paths.scores, paths.data), engraver(paths.engraving.string()), silent(paths.silent),
+        : listeners(std::move(told)), catalogue(paths.catalogue), library(paths.scores, paths.data), engraver(paths.engraving.string()), silent(paths.silent),
           midi([this](MidiMessage message) { onMidi(message); }, [this] { onDevicesChanged(); }, paths.instrument) {
         chooseDefaultOutput();
         if (!silent) synth = std::make_unique<Synth>();
@@ -83,14 +89,14 @@ struct Studio::Impl {
         if (velocity > 0) sounding.insert(pitch);
         else sounding.erase(pitch);
         if (silent || output == silence) return;
-        if (output == macSounds) synth->note(pitch, velocity);
+        if (output == ownSounds) synth->note(pitch, velocity);
         else midi.send(output, {static_cast<std::uint8_t>(velocity > 0 ? 0x90 : 0x80), static_cast<std::uint8_t>(pitch), static_cast<std::uint8_t>(velocity > 0 ? velocity : 64)});
     }
 
     void pedal(bool down) {
         listeners.pedal(down);
         if (silent || output == silence) return;
-        if (output == macSounds) synth->pedal(down);
+        if (output == ownSounds) synth->pedal(down);
         else midi.send(output, {0xB0, 64, static_cast<std::uint8_t>(down ? 127 : 0)});
     }
 
@@ -103,7 +109,7 @@ struct Studio::Impl {
 
     void chooseDefaultOutput() {
         const auto outputs = midi.outputs();
-        output             = outputs.empty() ? macSounds : outputs.front().id;
+        output             = outputs.empty() ? ownSounds : outputs.front().id;
     }
 
     // ----- instruments ------------------------------------------------------------------------------------------------
@@ -122,7 +128,7 @@ struct Studio::Impl {
         const std::scoped_lock lock(mutex);
         if (!ready) return;
         // The instrument that sounds was unplugged, or one came while nothing had been chosen.
-        const bool gone = output != macSounds && output != silence && !std::ranges::contains(midi.outputs(), output, &MidiPort::id);
+        const bool gone = output != ownSounds && output != silence && !std::ranges::contains(midi.outputs(), output, &MidiPort::id);
         if (gone || !outputChosen) chooseDefaultOutput();
         listeners.devices(devices());
     }
@@ -279,10 +285,12 @@ struct Studio::Impl {
 
     // ----- the score --------------------------------------------------------------------------------------------------
 
-    ScoreView show(std::string id, std::string_view xml) {
+    /// `opening`: how to open it again, for the next start.
+    ScoreView show(std::string id, std::string_view xml, const std::string& opening) {
         auto read = readMusicXml(xml);
         if (!read) throw std::runtime_error(read.error());
         halt();
+        library.rememberLast(opening);
         engine.reset();
         lastTake.clear();
         pieceId  = std::move(id);
@@ -332,6 +340,7 @@ struct Studio::Impl {
     }
 
     Listeners                listeners;
+    std::filesystem::path    catalogue;
     Library                  library;
     Engraver                 engraver;
     bool                     silent;
@@ -340,7 +349,7 @@ struct Studio::Impl {
     bool                     ready{}, stopping{};
     bool                     pedalDown{};   // the learner's
     std::unique_ptr<Synth>   synth;
-    int                      output{macSounds};
+    int                      output{ownSounds};
     bool                     outputChosen{};   // by the user
     std::set<int>            sounding;
     std::string              pieceId;
@@ -373,24 +382,44 @@ ScoreView Studio::open(const std::string& id) {
     const auto xml = impl_->library.read(id);
     if (!xml) throw std::runtime_error(xml.error());
     const std::scoped_lock lock(impl_->mutex);
-    return impl_->show(id, *xml);
+    return impl_->show(id, *xml, "open " + id);
+}
+
+ScoreView Studio::openLast() {
+    std::istringstream words(impl_->library.last());
+    std::string        how, what;
+    int                level = 0;
+    unsigned           seed  = 0;
+    words >> how >> what >> level >> seed;
+    try {
+        if (how == "open") return open(what);
+        if (how == "scale") return openScale(what);
+        if (how == "chords") return openBrokenChords();
+        if (how == "reading") return openReading(what == "2" ? 2 : what == "1" ? 1 : 0, level, seed);
+    } catch (const std::exception&) {   // it was removed, or its file is damaged: another one will do
+    }
+    const auto pieces = impl_->library.pieces();
+    if (pieces.empty()) throw std::runtime_error("La bibliothèque est vide.");
+    return open(pieces.front().id);
 }
 
 ScoreView Studio::openReading(int clefs, int level, unsigned seed) {
     const std::scoped_lock lock(impl_->mutex);
-    return impl_->show(std::string(exercisePrefix) + "lecture", readingExercise(static_cast<Reading>(std::clamp(clefs, 0, 2)), std::clamp(level, 1, 3), seed));
+    return impl_->show(std::string(exercisePrefix) + "lecture", readingExercise(static_cast<Reading>(std::clamp(clefs, 0, 2)), std::clamp(level, 1, 3), seed),
+                       std::format("reading {} {} {}", clefs, level, seed));
 }
 
 ScoreView Studio::openScale(const std::string& key) {
     const std::scoped_lock lock(impl_->mutex);
     const char             name = key.empty() ? 'a' : key.front();
-    // The file systems of the Mac ignore the case: minor and major keys get different names.
-    return impl_->show(std::string(exercisePrefix) + "gamme-" + name + (name >= 'a' ? "-mineur" : "-majeur"), scaleExercise(name));
+    // Some file systems ignore the case: minor and major keys get different names.
+    return impl_->show(std::string(exercisePrefix) + "gamme-" + name + (name >= 'a' ? "-mineur" : "-majeur"), scaleExercise(name),
+                       std::string("scale ") + name);
 }
 
 ScoreView Studio::openBrokenChords() {
     const std::scoped_lock lock(impl_->mutex);
-    return impl_->show(std::string(exercisePrefix) + "accords", brokenChordExercise());
+    return impl_->show(std::string(exercisePrefix) + "accords", brokenChordExercise(), "chords");
 }
 
 std::string Studio::import(const std::string& fileName, std::span<const unsigned char> bytes) {
@@ -399,11 +428,27 @@ std::string Studio::import(const std::string& fileName, std::span<const unsigned
     return *id;
 }
 
+std::string Studio::catalogue() const {
+    std::ifstream file(impl_->catalogue, std::ios::binary);
+    if (!file) throw std::runtime_error("Le catalogue est introuvable.");
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+std::string Studio::add(const CatalogueEntry& entry, std::span<const unsigned char> bytes) {
+    auto id = impl_->library.add(entry, bytes);
+    if (!id) throw std::runtime_error(id.error());
+    return *id;
+}
+
+void Studio::remove(const std::string& id) {
+    if (const auto done = impl_->library.remove(id); !done) throw std::runtime_error(done.error());
+}
+
 std::string Studio::engrave(double width, double zoom, bool continuous) {
     const std::scoped_lock lock(impl_->mutex);
     impl_->requireScore();
     auto svg = impl_->engraver.render({width, zoom, continuous});
-    if (svg.empty()) throw std::runtime_error("Cette partition n'a pas pu être gravée.");
+    if (svg.empty()) throw std::runtime_error("Cette partition n'a pas pu être dessinée.");
     return svg;
 }
 
@@ -420,6 +465,10 @@ TimelineView Studio::prepare(const Request& request) {
     const auto&  timeline = impl_->engine->timeline();
     const auto&  settings = impl_->engine->settings();
     TimelineView view{.length = static_cast<int>(timeline.length), .start = static_cast<int>(impl_->engine->position()), .tempo = timeline.tempos.front().quartersPerMinute};
+    for (const auto& mark : timeline.tempos) {
+        view.tempoAt.push_back(static_cast<int>(mark.at));
+        view.tempoValue.push_back(mark.quartersPerMinute);
+    }
     for (const auto& e : timeline.events) {
         view.at.push_back(static_cast<int>(e.at));
         view.duration.push_back(static_cast<int>(e.duration));

@@ -2,17 +2,72 @@
     "version": 6,
     "configurePresets": [
         {
-            "name": "mac",
-            "displayName": "macOS, Homebrew Clang (named modules)",
+            "name": "base",
+            "hidden": true,
             "generator": "Ninja",
+            "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}
+        },
+        {
+            "name": "mac",
+            "inherits": "base",
+            "displayName": "macOS, Homebrew Clang",
             "binaryDir": "${sourceDir}/build",
+            "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"},
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_C_COMPILER": "/opt/homebrew/opt/llvm/bin/clang",
                 "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++"
             }
+        },
+        {
+            "name": "linux",
+            "inherits": "base",
+            "displayName": "Linux, Clang 20 or later",
+            "binaryDir": "${sourceDir}/build",
+            "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"},
+            "cacheVariables": {"CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++"}
+        },
+        {
+            "name": "windows",
+            "inherits": "base",
+            "displayName": "Windows, Visual C++ (from a developer prompt)",
+            "binaryDir": "${sourceDir}/build",
+            "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"},
+            "cacheVariables": {"CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl"}
+        },
+        {
+            "name": "ios-simulator",
+            "inherits": "base",
+            "displayName": "iPhone and iPad simulator, Homebrew Clang with the SDK of Xcode",
+            "binaryDir": "${sourceDir}/build-ios-simulator",
+            "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"},
+            "cacheVariables": {
+                "CMAKE_SYSTEM_NAME": "iOS",
+                "CMAKE_OSX_SYSROOT": "iphonesimulator",
+                "CMAKE_OSX_ARCHITECTURES": "arm64",
+                "CMAKE_OSX_DEPLOYMENT_TARGET": "16.4",
+                "CMAKE_TRY_COMPILE_TARGET_TYPE": "STATIC_LIBRARY",
+                "CMAKE_C_COMPILER": "/opt/homebrew/opt/llvm/bin/clang",
+                "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++"
+            }
+        },
+        {
+            "name": "ios-device",
+            "inherits": "ios-simulator",
+            "displayName": "iPhone and iPad, to sign before it is installed",
+            "binaryDir": "${sourceDir}/build-ios-device",
+            "cacheVariables": {"CMAKE_OSX_SYSROOT": "iphoneos"}
         }
     ],
-    "buildPresets": [{"name": "mac", "configurePreset": "mac"}],
-    "testPresets": [{"name": "mac", "configurePreset": "mac", "output": {"outputOnFailure": true}}]
+    "buildPresets": [
+        {"name": "mac", "configurePreset": "mac"},
+        {"name": "linux", "configurePreset": "linux"},
+        {"name": "windows", "configurePreset": "windows"},
+        {"name": "ios-simulator", "configurePreset": "ios-simulator"},
+        {"name": "ios-device", "configurePreset": "ios-device"}
+    ],
+    "testPresets": [
+        {"name": "mac", "configurePreset": "mac", "output": {"outputOnFailure": true}},
+        {"name": "linux", "configurePreset": "linux", "output": {"outputOnFailure": true}},
+        {"name": "windows", "configurePreset": "windows", "output": {"outputOnFailure": true}}
+    ]
 }

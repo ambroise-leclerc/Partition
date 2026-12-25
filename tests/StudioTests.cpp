@@ -15,7 +15,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include <unistd.h>
 
 import partition.studio;
 
@@ -25,7 +24,7 @@ using namespace webfront::bdd;
 namespace {
 
 struct Bench {
-    std::filesystem::path   data = std::filesystem::temp_directory_path() / ("partition-test-" + std::to_string(getpid()));
+    std::filesystem::path   data = freshFolder("partition-test");
     std::mutex              mutex;
     std::vector<ReportView> reports;
     StateView               state;
@@ -37,7 +36,7 @@ struct Bench {
         std::filesystem::remove_all(data);
     }
     void open() {
-        studio = std::make_unique<Studio>(Paths{PARTITION_ASSETS "/scores", PARTITION_ENGRAVING, data, true, "Piano virtuel"},
+        studio = std::make_unique<Studio>(Paths{PARTITION_ASSETS "/scores", PARTITION_ENGRAVING, PARTITION_ASSETS "/catalogue.json", data, true, "Piano virtuel"},
                                           Listeners{.state      = [this](const StateView& s) { const std::scoped_lock lock(mutex); state = s; },
                                                     .judgements = [](const JudgementsView&) {},
                                                     .key        = [](int, int, int) {},
@@ -127,7 +126,7 @@ const Scenario progressive{"A loop goes faster when it succeeds, slower when it 
     given("a bar in a loop at 60 %, with the progressive tempo", [] {
         Bench bench;
         bench.studio->open("fur-elise");
-        const auto line = bench.studio->prepare({.first = 1, .last = 1, .mode = 1, .left = false, .speed = .6, .loop = true, .progressive = true, .countIn = false});
+        const auto line = bench.studio->prepare({.first = 1, .last = 1, .mode = 1, .left = false, .speed = .6, .loop = true, .countIn = false, .progressive = true});
         const auto ran  = [&](std::size_t n) { return Bench::eventually([&, n] { const std::scoped_lock lock(bench.mutex); return bench.reports.size() >= n; }); };
         const double tick    = 60 / (line.tempo * 480) / .6;
         const auto   started = std::chrono::steady_clock::now();
@@ -186,6 +185,25 @@ const Scenario handsOnThePiano{"A passage is played, and played again, without t
     });
 }};
 
+const Scenario tempoChanges{"The page is told every change of tempo", [] {
+    given("a score of two bars, the second one faster", [] {
+        Bench bench;
+        const auto bar = [](int number, int tempo, bool first) {
+            return "<measure number=\"" + std::to_string(number) + "\">" + (first ? "<attributes><divisions>1</divisions></attributes>" : "") + "<direction><sound tempo=\"" + std::to_string(tempo) +
+                   "\"/></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure>";
+        };
+        const std::string text = "<score-partwise><part-list><score-part id=\"P1\"><part-name>Piano</part-name></score-part></part-list><part id=\"P1\">" +
+                                 bar(1, 60, true) + bar(2, 155, false) + "</part></score-partwise>";
+        const auto id = bench.studio->import("tempos.musicxml", {reinterpret_cast<const unsigned char*>(text.data()), text.size()});
+        bench.studio->open(id);
+        const auto line = bench.studio->prepare({.first = 0, .last = 1, .mode = 0, .speed = 1});
+        then("each tempo comes with the tick where it starts", [&] {
+            expect(line.tempoAt == std::vector<int>{0, 1920}, "where");
+            expect(line.tempoValue == std::vector<double>{60, 155}, "how fast");
+        });
+    });
+}};
+
 const Scenario importing{"Scores are imported and refused", [] {
     given("a studio", [] {
         Bench bench;
@@ -202,7 +220,11 @@ const Scenario importing{"Scores are imported and refused", [] {
             std::filesystem::create_directories(folder / "META-INF");
             std::filesystem::copy_file(PARTITION_ASSETS "/scores/fur-elise.musicxml", folder / "score.xml");
             std::ofstream(folder / "META-INF/container.xml") << R"(<?xml version="1.0"?><container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>)";
-            expect(std::system(("cd '" + folder.string() + "' && /usr/bin/zip -q -r elise.mxl META-INF score.xml").c_str()) == 0, "compressed");
+            const auto before = std::filesystem::current_path();
+            std::filesystem::current_path(folder);
+            const auto packed = std::system("\"" PARTITION_CMAKE "\" -E tar cf elise.mxl --format=zip META-INF score.xml");      // the one tool that every system of the build has
+            std::filesystem::current_path(before);
+            expect(packed == 0, "compressed");
             std::ifstream file(folder / "elise.mxl", std::ios::binary);
             const std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file), {}};
             expect(bytes.size() > 1000 && bytes.size() < 100'000, std::to_string(bytes.size()) + " bytes");
@@ -213,6 +235,38 @@ const Scenario importing{"Scores are imported and refused", [] {
             const auto refuses = [](const auto& f) { try { f(); return false; } catch (const std::runtime_error&) { return true; } };
             expect(refuses([&] { bench.studio->import("a.mxl", {reinterpret_cast<const unsigned char*>(text.data()), text.size()}); }), "not a score");
             expect(refuses([&] { bench.studio->open("../../secret"); }), "a path");
+        });
+    });
+}};
+
+const Scenario again{"The application starts on the score that was open", [] {
+    given("a studio that is closed and opened again", [] {
+        Bench      bench;
+        const auto restart = [&] {
+            bench.studio.reset();
+            bench.open();
+            return bench.studio->openLast();
+        };
+        then("step by step", [&] {
+            step("the first time, it opens a score of its library", [&] { expect(bench.studio->openLast().id == "fur-elise", "the only one"); });
+            step("an exercise comes back as it was", [&] {
+                const auto reading = bench.studio->openReading(2, 3, 41);
+                const auto back    = restart();
+                expect(back.id == reading.id && back.notePitch == reading.notePitch, "the same line to read");
+                bench.studio->openScale("e");
+                expect(restart().id == "exercice-gamme-e-mineur", "the scale");
+            });
+            step("so does a score of the catalogue", [&] {
+                std::ifstream                    file(PARTITION_ASSETS "/scores/fur-elise.musicxml", std::ios::binary);
+                const std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file), {}};
+                bench.studio->open(bench.studio->add({"c-essai", "Un titre", "Une compositrice"}, bytes));
+                const auto back = restart();
+                expect(back.id == "c-essai" && back.title == "Un titre" && back.composer == "Une compositrice", "with its name");
+            });
+            step("when it was taken out, another one opens", [&] {
+                bench.studio->remove("c-essai");
+                expect(restart().id == "fur-elise", "no error");
+            });
         });
     });
 }};

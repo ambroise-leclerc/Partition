@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for the scores of the catalogue: the page and its bridge do not cross a socket. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-feature android:name="android.software.midi" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+
+    <application android:label="Partition" android:icon="@mipmap/ic_launcher" android:theme="@style/Partition" android:allowBackup="true">
+        <!-- A piano that is plugged in, or a rotation, does not start the page again. -->
+        <activity android:name=".PartitionActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+                  android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

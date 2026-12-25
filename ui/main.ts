@@ -3,6 +3,7 @@ import './style.css';
 import {onFailure, studio, toDevices, toJudgements, toReport, toState, type Devices, type Report, type Request, type Score, type State, type Timeline} from './bridge';
 import {Cascade} from './cascade';
 import {h, icon, percent, Segmented} from './dom';
+import {Library} from './library';
 import {Mode, Verdict} from './music';
 import {barName, Panel, rangeName, stageNames, type Settings} from './panel';
 import {ScoreSheet} from './score';
@@ -10,7 +11,7 @@ import {ScoreSheet} from './score';
 const Aid = {all: 0, noNames: 1, scoreOnly: 2, byHeart: 3} as const;
 const helpAfterErrors = 2, helpAfterSeconds = 5;      // when the hints are hidden, they come back by themselves
 
-const defaults: Settings = {zoom: 1, continuous: false, french: true, full: false, onTimeWindow: .07, countIn: true, accompany: true, repeats: false, progressive: false, autoStart: true};
+const defaults: Settings = {zoom: 1, continuous: false, french: true, full: false, onTimeWindow: .07, countIn: true, accompany: true, repeats: false, progressive: false, autoStart: true, stretch: 1.4};
 const remembered = (): Settings => { try { return {...defaults, ...JSON.parse(localStorage.getItem('partition.settings') ?? '{}')}; } catch { return defaults; } };
 
 let settings = remembered();
@@ -27,12 +28,12 @@ let stateAt = 0, shown = 0, errorsHere = 0, waitingSince = 0, awaitedAt = -1, fa
 // ----- the page -----------------------------------------------------------------------------------------------------------
 
 const scoreView = h('section', {class: 'score', 'aria-label': 'Partition', tabindex: '-1'});
-const canvas = h('canvas', {class: 'cascade', 'aria-label': 'Notes à venir et clavier du piano'});
+const keyboard = h('div', {class: 'cascade', role: 'img', 'aria-label': 'Notes à venir et clavier du piano'});
 const sheet = new ScoreSheet(scoreView);
-const cascade = new Cascade(canvas);
+const cascade = new Cascade(keyboard);
 const toasts = h('div', {class: 'toasts', role: 'status'});
 const card = h('section', {class: 'card', hidden: true, 'aria-live': 'polite'});
-const title = h('h1', {}), where = h('p', {}), device = h('span', {class: 'device'});
+const title = h('h1', {}), where = h('p', {}), composer = h('span', {class: 'composer'}), device = h('span', {class: 'device'});
 const beat = h('i', {class: 'beat', 'aria-hidden': 'true'});
 
 const playButton = h('button', {type: 'button', id: 'play', class: 'play', onclick: () => void toggle()});
@@ -53,24 +54,52 @@ const metronome = h('button', {type: 'button', id: 'metronome', class: 'icon-but
 const selection = h('button', {type: 'button', class: 'selection', title: 'Revenir au morceau entier', onclick: () => void select(0, (score?.barNumber.length ?? 1) - 1)});
 
 const panel = new Panel({
-    practise: (p, stage) => void practise(p, stage),
-    practiseBars: (first, last) => void practiseBars(first, last),
-    open: (id) => void openPiece(studio.open(id)),
-    reading: (clefs, level) => void openPiece(studio.openReading(clefs, level, crypto.getRandomValues(new Uint32Array(1))[0])),
-    scale: (key) => void openPiece(studio.openScale(key)),
-    chords: () => void openPiece(studio.openBrokenChords()),
-    import: (file) => void importFile(file),
+    practise: (p, stage) => { closeOnSmall(); void practise(p, stage); },
+    practiseBars: (first, last) => { closeOnSmall(); void practiseBars(first, last); },
     change: (changes) => void changeSettings(changes),
     output: (id) => void studio.chooseOutput(id),
 }, () => settings);
+const library = new Library({
+    open: (id) => openPiece(studio.open(id)),
+    reading: (clefs, level) => openPiece(studio.openReading(clefs, level, crypto.getRandomValues(new Uint32Array(1))[0])),
+    scale: (key) => openPiece(studio.openScale(key)),
+    chords: () => openPiece(studio.openBrokenChords()),
+    import: (file) => importFile(file),
+    tell: (message, kind) => toast(message, kind),
+});
 
+const small = matchMedia('(max-width: 999px)');          // the panel then comes over the score instead of beside it (style.css)
+const panelButton = h('button', {type: 'button', id: 'panel', class: 'icon-button', title: 'Parcours, progrès et réglages', 'aria-label': 'Parcours, progrès et réglages', onclick: () => showPanel(!app.classList.contains('with-panel'))}, icon('panel'));
+const optionsButton = h('button', {type: 'button', id: 'options', class: 'icon-button options-button', title: 'Mains, tempo et aides', 'aria-label': 'Mains, tempo et aides', 'aria-expanded': 'false', onclick: () => showOptions(!app.classList.contains('with-options'))}, icon('sliders'));
 const app = h('main', {class: 'app'},
-    h('header', {}, h('div', {class: 'title'}, title, where),
-        h('div', {class: 'transport'}, h('button', {type: 'button', id: 'start', class: 'icon-button', title: 'Revenir au début (Entrée)', 'aria-label': 'Revenir au début', onclick: () => void toStart()}, icon('start')), playButton, mode.node, hands.node),
-        h('div', {class: 'tools'}, h('label', {class: 'tempo-field'}, tempo, tempoText), beat, metronome, loop, aids, device,
-            h('button', {type: 'button', class: 'icon-button', title: 'Panneau de travail', 'aria-label': 'Panneau de travail', onclick: () => { app.classList.toggle('no-panel'); void engrave(); }}, icon('panel')))),
-    h('div', {class: 'stage'}, scoreView, canvas, card), panel.node, toasts);
+    h('header', {class: 'bar'},
+        h('button', {type: 'button', id: 'library', class: 'library-button', title: 'Bibliothèque', 'aria-label': 'Bibliothèque', onclick: () => void library.open()}, icon('library'), h('span', {}, 'Bibliothèque')),
+        h('div', {class: 'title'}, title, where),
+        h('div', {class: 'transport'}, h('button', {type: 'button', id: 'start', class: 'icon-button', title: 'Revenir au début (Entrée)', 'aria-label': 'Revenir au début', onclick: () => void toStart()}, icon('start')), playButton, mode.node, optionsButton),
+        h('div', {class: 'tools'}, hands.node, h('label', {class: 'tempo-field'}, tempo, tempoText), h('div', {class: 'pair'}, beat, metronome, loop), aids),
+        device, panelButton),
+    h('div', {class: 'stage'}, scoreView, keyboard, card), h('div', {class: 'shade', onclick: () => { showPanel(false); showOptions(false); }}), panel.node, library.node, toasts);
 document.body.append(app);
+const viewport = document.querySelector('meta[name=viewport]') ?? document.head.appendChild(h('meta', {name: 'viewport'}));
+viewport.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');     // the page keeps clear of the rounded corners itself
+
+function showPanel(on: boolean) {
+    app.classList.toggle('with-panel', on);
+    if (on) app.classList.remove('with-options');
+    panelButton.setAttribute('aria-pressed', String(on));
+}
+function showOptions(on: boolean) {
+    app.classList.toggle('with-options', on);
+    optionsButton.setAttribute('aria-expanded', String(on));
+}
+const closeOnSmall = () => { if (small.matches) showPanel(false); };
+showPanel(!small.matches);
+small.addEventListener('change', () => showPanel(!small.matches));
+
+// A file dropped anywhere is imported.
+addEventListener('dragover', (e) => { e.preventDefault(); app.classList.add('dropping'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) app.classList.remove('dropping'); });
+addEventListener('drop', (e) => { e.preventDefault(); app.classList.remove('dropping'); const file = e.dataTransfer?.files[0]; if (file) void importFile(file).then(() => library.close()); });
 
 function toast(text: string, kind = '') {
     const node = h('p', {class: `toast ${kind}`}, text);
@@ -81,20 +110,26 @@ onFailure((message) => toast(message, 'error'));
 
 // ----- what is practised --------------------------------------------------------------------------------------------------
 
+/// The tempo of the place where the music is, at the chosen speed.
+function showTempo() {
+    tempoText.textContent = `${percent(request.speed)}${line ? ` · ♩ = ${Math.round(cascade.tempoAt(shown) * request.speed)}` : ''}`;
+}
+let tempoShown = 0;
+
 function showControls() {
     const listening = request.mode === Mode.listen;
     mode.show(request.mode);
     hands.show(request.right && request.left ? 'both' : request.right ? 'right' : 'left');
     hands.node.classList.toggle('off', listening);
     tempo.value = String(Math.round(request.speed * 100));
-    tempoText.textContent = `${percent(request.speed)}${line ? ` · ♩ = ${Math.round(line.tempo * request.speed)}` : ''}`;
+    showTempo();
     loop.setAttribute('aria-pressed', String(request.loop));
     metronome.setAttribute('aria-pressed', String(request.metronome));
     aids.value = String(aid);
     const whole = !score || (request.first === 0 && request.last === score.barNumber.length - 1);
     selection.replaceChildren(rangeName(score, request.first, request.last), whole ? '' : icon('close'));
     selection.disabled = whole;
-    where.replaceChildren(selection, request.stage >= 0 ? h('span', {class: 'stage-name'}, `Étape : ${stageNames[request.stage].toLowerCase()}`) : '');
+    where.replaceChildren(composer, selection, request.stage >= 0 ? h('span', {class: 'stage-name'}, `Étape : ${stageNames[request.stage].toLowerCase()}`) : '');
     playButton.replaceChildren(icon(state.running ? 'pause' : 'play'));
     playButton.setAttribute('aria-label', state.running ? 'Pause' : 'Lecture');
     playButton.title = state.running ? 'Pause (Espace)' : `Lecture (Espace)${request.autoStart && !listening ? ', ou jouez la première note' : ''}`;
@@ -155,7 +190,9 @@ async function practiseBars(first: number, last: number) {
     await prepare();
 }
 
-async function engrave() { if (score) { await sheet.engrave(score, settings.zoom, settings.continuous); if (line) sheet.setTimeline(line); } }
+/// The staves are smaller on a telephone: two bars a line at least when it stands, both staves in sight when it lies.
+const zoom = () => settings.zoom * Math.min(scoreView.clientWidth < 700 ? .74 : 1, Math.max(.5, scoreView.clientHeight / 230));
+async function engrave() { if (score) { await sheet.engrave(score, zoom(), settings.continuous); if (line) sheet.setTimeline(line); } }
 
 async function openPiece(opening: Promise<Score | undefined>) {
     const opened = await opening;
@@ -163,10 +200,12 @@ async function openPiece(opening: Promise<Score | undefined>) {
     score = opened;
     line = null;
     passage = -1;
-    title.textContent = opened.title;
+    title.textContent = title.title = opened.title;
+    composer.textContent = opened.composer;
+    library.show({current: opened.id});
     document.title = `${opened.title} · Partition`;
     cascade.setScore(opened);
-    await sheet.engrave(opened, settings.zoom, settings.continuous);
+    await sheet.engrave(opened, zoom(), settings.continuous);
     request = {...request, ...fromSettings(), first: 0, last: opened.barNumber.length - 1, stage: -1};
     await prepare();
     panel.show({score: opened, current: {passage: -1, stage: -1}});
@@ -175,7 +214,7 @@ async function openPiece(opening: Promise<Score | undefined>) {
 async function importFile(file: File) {
     const id = await studio.import(file.name, new Uint8Array(await file.arrayBuffer()));
     if (!id) return;
-    panel.show({pieces: await studio.pieces()});
+    library.show({pieces: await studio.pieces()});
     await openPiece(studio.open(id));
 }
 async function refreshProgress() {
@@ -189,7 +228,7 @@ const fromSettings = () => ({countIn: settings.countIn, accompany: settings.acco
 async function changeSettings(changes: Partial<Settings>) {
     settings = {...settings, ...changes};
     try { localStorage.setItem('partition.settings', JSON.stringify(settings)); } catch { /* the settings last until the window closes */ }
-    cascade.setOptions({french: settings.french, full: settings.full});
+    cascade.setOptions({french: settings.french, full: settings.full, stretch: settings.stretch});
     if ('zoom' in changes || 'continuous' in changes) await engrave();
     if ('repeats' in changes || 'accompany' in changes || 'countIn' in changes) { request = {...request, ...fromSettings()}; await prepare(); }
     else option(fromSettings());
@@ -234,6 +273,16 @@ function next(): number[] {
     return found;
 }
 
+/// The hands are on the piano: nobody touches the screen, which must stay on while the music plays.
+let awake: WakeLockSentinel | null = null;
+async function stayAwake(on: boolean) {
+    try {
+        if (on && (!awake || awake.released)) awake = await navigator.wakeLock.request('screen');
+        else if (!on) { await awake?.release(); awake = null; }
+    } catch { /* this system does not offer it, or the page is hidden */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void stayAwake(state.running); });
+
 globalThis.partition = {
     onState: (values) => {
         const now = toState(values), before = state;
@@ -247,6 +296,7 @@ globalThis.partition = {
             if (now.mode !== Mode.replay) request.speed = now.speed;
             showControls();
         }
+        if (now.running !== before.running) void stayAwake(now.running);
         app.classList.toggle('running', now.running);
     },
     onJudgements: (values) => {
@@ -280,7 +330,7 @@ function showDevices(now: Devices) {
     devices = now;
     device.textContent = now.inputs[0] ?? 'Aucun piano';
     device.classList.toggle('connected', now.inputs.length > 0);
-    device.title = now.inputs.length ? `Piano connecté : ${now.inputs.join(', ')}` : 'Branchez votre piano, ou jouez avec la souris ou le clavier du Mac';
+    device.title = now.inputs.length ? `Piano connecté : ${now.inputs.join(', ')}` : 'Branchez votre piano, ou jouez sur l’écran ou avec les touches de l’ordinateur';
     panel.show({devices: now});
 }
 
@@ -354,7 +404,7 @@ async function suggestNext(message: string) {
     toast(`${message} ${rangeName(score, request.first, request.last)} : ${stageNames[stage].toLowerCase()}.`.trim());
 }
 
-// ----- the keys of the Mac ------------------------------------------------------------------------------------------------
+// ----- the keys of the computer ------------------------------------------------------------------------------------------------
 
 const pianoKeys: Record<string, number> = {KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16};
 let octave = 5;
@@ -362,10 +412,10 @@ const pressed = new Map<string, number>();
 const release = (code: string) => { const pitch = pressed.get(code); if (pitch !== undefined) { pressed.delete(code); void studio.key(pitch, 0); } };
 addEventListener('keydown', (e) => {
     const target = e.target as HTMLElement, typing = target.matches?.('input:not([type=checkbox]), select, textarea');
-    if (e.metaKey || e.ctrlKey || e.altKey || typing) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || typing || library.isOpen) return;
     const onButton = target.matches?.('button, summary, input');
     const actions: Record<string, () => void> = {Space: () => void toggle(), ArrowLeft: () => step(-1), ArrowRight: () => step(1), KeyZ: () => { octave = Math.max(2, octave - 1); }, KeyX: () => { octave = Math.min(8, octave + 1); },
-        Escape: () => { card.hidden = true; }, ...(onButton ? {} : {Enter: () => void toStart()})};
+        Escape: () => { card.hidden = true; showOptions(false); closeOnSmall(); }, ...(onButton ? {} : {Enter: () => void toStart()})};
     if (e.code in pianoKeys) {
         if (!e.repeat) { const pitch = octave * 12 + pianoKeys[e.code]; if (pitch <= 108) { pressed.set(e.code, pitch); void studio.key(pitch, 80); } }
         e.preventDefault();
@@ -375,7 +425,7 @@ addEventListener('keydown', (e) => {
     }
 });
 addEventListener('keyup', (e) => {
-    if (e.code === 'Space' && (e.target as HTMLElement).matches?.('header button')) e.preventDefault();   // the button would act too
+    if (e.code === 'Space' && (e.target as HTMLElement).matches?.('.bar button')) e.preventDefault();   // the button would act too
     release(e.code);
 });
 addEventListener('blur', () => { for (const code of [...pressed.keys()]) release(code); });
@@ -387,10 +437,15 @@ function frame(time: number) {
     if (!line) return;
     if (state.running) {
         // C++ gives the position a few times a second; between two, the page goes on at the same pace.
-        const target = Math.min(state.position + state.ticksPerSecond * Math.max(0, performance.now() - stateAt) / 1000, state.ticksPerSecond > 0 ? Math.max(state.limit, state.position) : state.position);
-        shown = Math.abs(target - shown) > 200 ? target : shown + (target - shown) * .35;
+        const limit = state.ticksPerSecond > 0 ? Math.max(state.limit, state.position) : state.position;
+        const target = Math.min(state.position + state.ticksPerSecond * Math.max(0, performance.now() - stateAt) / 1000, limit);
+        // It advances by the time gone by, then closes a part of what separates it from C++: smoothing alone would stay behind.
+        shown = Math.min(shown + state.ticksPerSecond * Math.min(100, Math.max(0, time - frameAt)) / 1000, limit);
+        shown = Math.abs(target - shown) > 200 ? target : shown + (target - shown) * .15;
         if (Math.abs(target - shown) < .5) shown = target;
     }
+    frameAt = time;
+    if (cascade.tempoAt(shown) !== tempoShown) { tempoShown = cascade.tempoAt(shown); showTempo(); }
     const awaited = next(), at = awaited.length ? line.at[awaited[0]] : -1;
     if (at !== awaitedAt) { awaitedAt = at; errorsHere = 0; waitingSince = time; }
     const stuck = state.mode === Mode.wait && state.running && (errorsHere >= helpAfterErrors || (state.waiting && time - waitingSince > helpAfterSeconds * 1000));
@@ -404,19 +459,19 @@ function frame(time: number) {
     sheet.move(shown);
     cascade.draw(shown);
 }
-let wasStuck = false;
+let wasStuck = false, frameAt = 0;
 
 let resizing = 0;
 new ResizeObserver(() => { clearTimeout(resizing); resizing = window.setTimeout(() => void engrave(), 200); }).observe(scoreView);
 
 async function start() {
     await globalThis.webFront.ready;
-    cascade.setOptions({french: settings.french, full: settings.full});
+    cascade.setOptions({french: settings.french, full: settings.full, stretch: settings.stretch});
     setAid(Aid.all);
     const [pieces, now] = await Promise.all([studio.pieces(), studio.devices()]);
-    panel.show({pieces});
+    library.show({pieces});
     if (now) showDevices(now);
-    await openPiece(studio.open(pieces.find((p) => p.id === 'fur-elise')?.id ?? pieces[0]?.id ?? ''));
+    await openPiece(studio.openLast());
     requestAnimationFrame(frame);
 }
 void start();

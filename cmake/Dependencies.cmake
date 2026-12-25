@@ -44,11 +44,12 @@ target_include_directories(verovio SYSTEM PUBLIC
     "${vrv}/external/tuning-library/include" "${vrv}/external/harfbuzz/src" "${vrv}/external/woff2/include"
     "${vrv}/external/woff2/src" "${vrv}/external/brotli/c/include")
 # Only MusicXML and MEI are read. The definitions change the headers, so the users of the library need them too.
-target_compile_definitions(verovio PUBLIC RESOURCE_DIR="${vrv}/data" NO_DARMS_SUPPORT NO_HUMDRUM_SUPPORT NO_PAE_SUPPORT
+# USE_PAE_OLD_PARSER goes with NO_PAE_SUPPORT, as in Verovio's own project: MSVC refuses the table of the newer parser.
+target_compile_definitions(verovio PUBLIC RESOURCE_DIR="${vrv}/data" NO_DARMS_SUPPORT NO_HUMDRUM_SUPPORT NO_PAE_SUPPORT USE_PAE_OLD_PARSER
     NO_ABC_SUPPORT NO_GABC_SUPPORT NO_EDIT_SUPPORT NO_RUNTIME BROTLI_STATIC)
 target_compile_options(verovio PRIVATE -w)
 set_source_files_properties("${vrv}/external/harfbuzz/src/verovio-harfbuzz.cc" PROPERTIES
     COMPILE_DEFINITIONS "HB_LEAN;HB_MINI;HB_OPTIMIZE_SIZE_MORE;HB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\"")
 set_target_properties(verovio PROPERTIES CXX_SCAN_FOR_MODULES OFF   # no modules in there: saves one scan per file
-    CXX_STANDARD 20)                                            # the standard of its own project: MSVC refuses it as C++23
+    CXX_STANDARD 20)                                            # the standard of its own project
 partition_enable_cache(verovio)

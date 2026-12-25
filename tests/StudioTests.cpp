@@ -23,6 +23,11 @@ using namespace webfront::bdd;
 
 namespace {
 
+/// A key is pressed on the dot: a sleep can end tens of milliseconds late on a busy virtual machine, a watched clock does not.
+void waitUntil(std::chrono::duration<double, std::chrono::steady_clock::period> due) {
+    while (std::chrono::steady_clock::now().time_since_epoch() < due) std::this_thread::yield();
+}
+
 struct Bench {
     std::filesystem::path   data = freshFolder("partition-test");
     std::mutex              mutex;
@@ -106,7 +111,7 @@ const Scenario clockwork{"In rhythm, the studio follows the clock", [] {
         bench.studio->play();
         for (std::size_t i = 0; i < line.at.size(); ++i) {
             if (!line.mine[i]) continue;
-            std::this_thread::sleep_until(started + std::chrono::duration<double>((line.at[i] - line.start) * tick));
+            waitUntil(started.time_since_epoch() + std::chrono::duration<double>((line.at[i] - line.start) * tick));
             bench.studio->key(line.pitch[i], 80);
             bench.studio->key(line.pitch[i], 0);
         }
@@ -133,7 +138,7 @@ const Scenario progressive{"A loop goes faster when it succeeds, slower when it 
         bench.studio->play();
         for (std::size_t i = 0; i < line.at.size(); ++i) {
             if (!line.mine[i]) continue;
-            std::this_thread::sleep_until(started + std::chrono::duration<double>((line.at[i] - line.start) * tick));
+            waitUntil(started.time_since_epoch() + std::chrono::duration<double>((line.at[i] - line.start) * tick));
             bench.studio->key(line.pitch[i], 80);
             bench.studio->key(line.pitch[i], 0);
         }

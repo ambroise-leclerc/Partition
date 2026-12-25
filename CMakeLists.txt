@@ -11,6 +11,11 @@ project(Partition VERSION 0.1.0 LANGUAGES C CXX)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Cppmcache)
+# A module and whoever imports it must agree on the threads: with the NDK, only some of the libraries ask for them.
+if(ANDROID)
+    add_compile_options(-pthread)
+endif()
+
 include(Dependencies)
 
 # Where the instruments and the sounds come from, on each system.

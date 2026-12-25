@@ -49,5 +49,6 @@ target_compile_definitions(verovio PUBLIC RESOURCE_DIR="${vrv}/data" NO_DARMS_SU
 target_compile_options(verovio PRIVATE -w)
 set_source_files_properties("${vrv}/external/harfbuzz/src/verovio-harfbuzz.cc" PROPERTIES
     COMPILE_DEFINITIONS "HB_LEAN;HB_MINI;HB_OPTIMIZE_SIZE_MORE;HB_CONFIG_OVERRIDE_H=\"verovio-hb-config.h\"")
-set_target_properties(verovio PROPERTIES CXX_SCAN_FOR_MODULES OFF)   # no modules in there: saves one scan per file
+set_target_properties(verovio PROPERTIES CXX_SCAN_FOR_MODULES OFF   # no modules in there: saves one scan per file
+    CXX_STANDARD 20)                                            # the standard of its own project: MSVC refuses it as C++23
 partition_enable_cache(verovio)

@@ -6,11 +6,13 @@ module;
 
 #include <cstdint>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -45,6 +47,9 @@ struct MidiSystem::Impl {
     std::mutex                       mutex;
     std::set<MIDIEndpointRef>        connected;
     std::string                      only;
+    std::thread                      loop;
+    CFRunLoopRef                     running{};
+    std::promise<void>               started;
 
     [[nodiscard]] bool usable(MIDIObjectRef object) const {
         SInt32 offline = 0;
@@ -81,18 +86,38 @@ MidiSystem::MidiSystem(std::function<void(MidiMessage)> onMessage, std::function
     impl->onMessage = std::move(onMessage);
     impl->onChange  = std::move(onChange);
     impl->only      = std::move(only);
-    const auto client = MIDIClientCreateWithBlock(CFSTR("Partition"), &impl->client, ^(const MIDINotification* notification) {
-        if (notification->messageID != kMIDIMsgSetupChanged) return;
-        impl->connectAll();
-        impl->onChange();
+    // CoreMIDI announces the instruments that come and go in the run loop of the thread that made the client: one of its own, since the
+    // main thread has none when the page is in a browser.
+    std::promise<OSStatus> made;
+    impl->loop = std::thread([impl, &made] {
+        impl->running     = CFRunLoopGetCurrent();
+        const auto status = MIDIClientCreateWithBlock(CFSTR("Partition"), &impl->client, ^(const MIDINotification* notification) {
+            if (notification->messageID != kMIDIMsgSetupChanged) return;
+            impl->connectAll();
+            impl->onChange();
+        });
+        CFRunLoopSourceContext nothing{};
+        const auto             source = CFRunLoopSourceCreate(nullptr, 0, &nothing);      // a loop without a source ends at once
+        CFRunLoopAddSource(impl->running, source, kCFRunLoopDefaultMode);
+        CFRunLoopPerformBlock(impl->running, kCFRunLoopDefaultMode, ^{ impl->started.set_value(); });
+        made.set_value(status);
+        if (status == noErr) CFRunLoopRun();
+        CFRelease(source);
     });
+    const auto client = made.get_future().get();
+    if (client != noErr) impl->loop.join();
     if (client != noErr) throw std::runtime_error("CoreMIDI ne répond pas (code " + std::to_string(client) + ")");
     MIDIInputPortCreateWithProtocol(impl->client, CFSTR("Entrée"), kMIDIProtocol_1_0, &impl->input, ^(const MIDIEventList* events, void*) { impl->receive(events); });
     MIDIOutputPortCreate(impl->client, CFSTR("Sortie"), &impl->output);
     impl->connectAll();
 }
 
-MidiSystem::~MidiSystem() { MIDIClientDispose(impl_->client); }   // its ports go with it
+MidiSystem::~MidiSystem() {
+    impl_->started.get_future().wait();   // a loop that does not run yet cannot be stopped
+    CFRunLoopStop(impl_->running);
+    impl_->loop.join();
+    MIDIClientDispose(impl_->client);     // its ports go with it
+}
 
 std::vector<MidiPort> MidiSystem::inputs() const {
     std::vector<MidiPort> ports;

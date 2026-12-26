@@ -1,90 +1,128 @@
 # Partition
 
-Apprendre le piano, et en jouer, avec une partition qui suit ce que vous jouez.
+**Branchez votre piano, posez les mains, jouez : la partition vous écoute et avance avec vous.**
 
-**[Page de présentation](https://ambroise-leclerc.github.io/Partition/)** : le début de Für Elise s'y joue dans le navigateur.
+![La fenêtre de Partition pendant que l'on joue un prélude de Bach : les notes justes sont vertes sur la portée, une fausse note est marquée d'une croix, les notes suivantes descendent vers le clavier](docs/images/partition.webp)
 
-![La fenêtre de Partition : la partition de Für Elise, les notes en cascade, le clavier et le parcours de travail](docs/images/partition.webp)
+Partition est une application libre pour apprendre le piano et travailler ses morceaux. Elle réunit sur un même écran :
 
-Partition affiche une partition de piano gravée, écoute le piano branché en USB et écrit sur la portée ce que vous
-jouez : les notes justes passent au vert, les fausses apparaissent en croix à la hauteur jouée. Sous la partition, les
-notes descendent en cascade sur un clavier (main droite en bleu, main gauche en orange). Le premier morceau est
-**Für Elise** de Beethoven, en entier.
+- **la partition**, telle qu'un pianiste la lit. Chaque note jouée s'y inscrit aussitôt : en vert si elle est juste, par une croix à
+  la hauteur de la touche si elle est fausse ;
+- **les notes qui descendent** vers le clavier, comme dans les vidéos d'apprentissage : bleu pour la main droite, orange pour la gauche ;
+- **le clavier**, où la prochaine touche à jouer est marquée d'un point.
 
-C'est une application macOS en C++23 avec modules, dont la fenêtre est faite avec
-[WebFront](https://github.com/BareNative/WebFront) et la compilation accélérée par
-[cppmcache](https://github.com/ambroise-leclerc/cppmcache).
+Elle reconnaît les pianos numériques reliés en USB (MIDI), même branchés après l'ouverture. Sans piano, on joue sur l'écran ou avec les touches de l'ordinateur.
 
-## Construire et lancer
+[Essayer un court extrait dans le navigateur](https://ambroise-leclerc.github.io/Partition/)
 
-Il faut macOS sur Apple Silicon, CMake 3.31 ou plus récent, Ninja et le Clang de Homebrew (`brew install cmake ninja llvm`).
-WebFront est pris dans `../WebFront` s'il s'y trouve, sinon téléchargé ; Verovio, qui grave la partition, est téléchargé.
+## Travailler un morceau
+
+Il n'y a pas de bouton à chercher : **jouez la première note, le morceau commence.** Trois modes règlent la suite.
+
+| Mode | Ce qui se passe | Quand s'en servir |
+| --- | --- | --- |
+| **Écouter** | L'application joue, la partition défile. | Pour découvrir le morceau. |
+| **Attente** | La partition s'arrête sur chaque note jusqu'à ce que vous jouiez la bonne. | Pour apprendre les notes, sans se presser. |
+| **Rythme** | La partition avance au tempo choisi, de 30 à 120 %. Chaque note est dite juste, en avance, en retard ou manquée. | Pour jouer en mesure. |
+
+Vous pouvez travailler une main pendant que l'application joue l'autre, choisir quelques mesures en glissant sur la partition, les
+répéter en boucle et laisser le tempo monter à mesure que vous progressez.
+
+Si vous ne savez pas par où commencer, suivez le **parcours**. Il découpe le morceau en passages d'environ quatre mesures, chacun
+en huit étapes : écouter, main droite, main gauche, les deux, puis de plus en plus vite et avec de moins en moins d'aide. Les passages acquis
+reviennent quelques jours plus tard, pour ne pas les oublier. Après chaque essai, un bilan montre les mesures à reprendre.
+
+Ces choix viennent d'études sur l'apprentissage de la musique ; [les voici, avec leurs réserves](docs/PEDAGOGIE.md).
+
+## Trouver des partitions
+
+![Le catalogue : les époques et les compositeurs sur une frise, les filtres par niveau, genre et thème, et les partitions trouvées](docs/images/catalogue.webp)
+
+La **Bibliothèque** donne accès à près de 1 300 partitions libres de droits, de la Renaissance au début du XXᵉ siècle. Cherchez un titre, un
+compositeur ou un opus, ou parcourez le catalogue par **époque, compositeur, genre, thème, niveau et durée**. Un clic télécharge la
+partition et l'ouvre ; elle reste ensuite disponible hors connexion.
+
+Vous y trouverez aussi des exercices de lecture, des gammes avec leurs doigtés et des accords brisés. Pour ajouter vos propres partitions, déposez dans la
+fenêtre un fichier MusicXML (`.musicxml`, `.xml` ou `.mxl`), le format d'échange de MuseScore, Finale, Sibelius et Dorico.
+
+À l'ouverture, l'application reprend la dernière partition utilisée.
+
+> Les partitions du catalogue ont été saisies par des musiciens bénévoles, et leur qualité varie. Le niveau indiqué est une estimation
+> calculée d'après les notes. [D'où elles viennent](docs/SOURCES.md).
+
+## Sur quels appareils
+
+<img src="docs/images/telephone.webp" width="250" align="right" alt="Partition sur un téléphone : la partition en haut, les notes qui descendent et le clavier en bas">
+
+L'application s'ouvre dans sa propre fenêtre. L'affichage s'adapte à la taille de l'écran, du grand moniteur au téléphone.
+
+| Système | État |
+| --- | --- |
+| **macOS** (Apple Silicon) | Compilé et testé ; c'est le système principal du projet. |
+| **Linux** | Compilé et testé sous Ubuntu, avec un piano simulé. |
+| **iPhone et iPad** | Compilé et ouvert sur le simulateur, pas encore sur un appareil. |
+| **Android** 9 ou plus récent | Code écrit, à essayer. |
+| **Windows** 10 ou 11 | Code écrit, à essayer. |
+
+Il n'y a pas encore de version prête à installer : il faut compiler l'application, comme expliqué ci-dessous. Si vous l'essayez sur l'un des systèmes encore
+peu testés, [vos retours](https://github.com/ambroise-leclerc/Partition/issues) sont précieux.
+
+<br clear="right">
+
+## Compiler et lancer
+
+Il faut CMake 3.31, Ninja et un compilateur C++23 qui accepte les modules. Les bibliothèques sont téléchargées à la première compilation.
+
+**macOS**
 
 ```sh
-git clone https://github.com/ambroise-leclerc/Partition.git
-cd Partition
-cmake --preset mac
-cmake --build --preset mac
+brew install cmake ninja llvm
+git clone https://github.com/ambroise-leclerc/Partition.git && cd Partition
+cmake --preset mac && cmake --build --preset mac
 open build/Partition.app
 ```
 
-cppmcache est utilisé s'il est trouvé dans le `PATH`, dans `~/.local/bin` ou à côté du projet
-(`-DPARTITION_CPPMCACHE=<chemin>` pour le désigner, `OFF` pour s'en passer).
+**Linux** (Ubuntu 25.10 ou plus récent)
 
-## Jouer
+```sh
+sudo apt install git cmake ninja-build clang clang-tools libasound2-dev libwebkitgtk-6.0-dev
+git clone https://github.com/ambroise-leclerc/Partition.git && cd Partition
+cmake --preset linux && cmake --build --preset linux
+build/Partition
+```
 
-Pour commencer, jouez simplement la première note du passage : elle le lance, sans toucher à l'ordinateur. En mode Rythme, elle
-remplace le décompte. Après une pause, la prochaine note attendue fait reprendre. À la fin d'un passage, attendez une seconde
-avant de le relancer ainsi. Ce démarrage se désactive dans les réglages.
+**Windows** (dans l'invite de commandes de Visual Studio)
 
-Branchez le piano, avant ou après avoir ouvert l'application : il est reconnu tout seul, et l'application s'en sert
-aussi pour jouer ses exemples. Sans piano, la souris et le clavier du Mac jouent les notes, et le Mac les fait entendre.
+```bat
+git clone https://github.com/ambroise-leclerc/Partition.git && cd Partition
+cmake --preset windows && cmake --build --preset windows
+build\Partition.exe
+```
 
-| Mode | Ce qu'il fait |
-| --- | --- |
-| Écouter | L'application joue le passage ; la partition défile. |
-| Attente | La partition s'arrête à chaque note tant que les bonnes touches n'ont pas été jouées. |
-| Rythme | La partition avance seule au tempo choisi, après une mesure de décompte ; chaque note est jugée juste, en avance, en retard, fausse ou manquée. |
+Pour iPhone, iPad et Android, suivez [le guide de développement](docs/DEVELOPPEMENT.md#téléphones-et-tablettes).
 
-- **Mains** : gauche, droite ou les deux ; l'application joue l'autre main, et l'attend en mode Attente.
-- **Passage** : glissez sur la partition pour choisir des mesures ; cliquez sur une note pour partir de là.
-- **Aides** : toutes, sans le nom des notes, partition seule, ou de mémoire (la partition se dévoile en jouant). Quand
-  elles sont masquées et que vous êtes bloqué, la touche attendue finit par s'éclairer.
-- **Boucle, métronome, tempo** de 30 à 120 %, et un tempo progressif dans les réglages.
-- **Parcours** : le morceau est découpé en passages d'environ quatre mesures, travaillés en huit étapes. L'application
-  conseille la suite et fait revenir les passages acquis un autre jour. [Pourquoi ces choix](docs/PEDAGOGIE.md).
-- **Bilan** : vous vous jugez d'abord, puis vous voyez la justesse, le rythme et les erreurs par mesure ; un bouton
-  permet de se réécouter, un autre de travailler en boucle les mesures fautives.
-- **Morceaux** : exercices de lecture, gammes doigtées, et import de vos fichiers MusicXML (`.musicxml`, `.xml`, `.mxl`).
-  [Où en trouver de libres](docs/SOURCES.md).
+Pour utiliser votre navigateur au lieu de la fenêtre de l'application, ajoutez `--browser` à la commande.
 
-Vos partitions importées et votre journal de travail restent sur ce Mac, dans
-`~/Library/Application Support/Partition`. L'application n'envoie rien sur le réseau.
+## Vos données
 
-## Limites connues
+Vos partitions et votre journal de travail restent sur votre appareil. L'application n'a ni compte, ni publicité, ni mesure d'audience. Elle ne se
+connecte à Internet que lorsque vous téléchargez une partition du catalogue.
 
-- L'édition de Für Elise retenue ne contient pas de doigtés. Ceux d'un fichier importé sont affichés.
-- Les nuances jouées et l'usage de la pédale ne sont pas jugés.
-- L'import accepte le MusicXML, pas le MIDI : un fichier MIDI ne contient ni les mains ni l'écriture des notes.
-- macOS seulement, l'accès au piano et au son passant par CoreMIDI et AudioToolbox.
+## Ce qu'elle ne fait pas encore
 
-## Le code
+- Les nuances (jouer fort ou doucement) et la pédale ne sont pas évaluées.
+- Les doigtés ne s'affichent que si la partition en contient.
+- Les fichiers MIDI ne sont pas acceptés : ils n'indiquent ni la main qui joue ni l'écriture des notes.
+- Hors du Mac, le piano de l'application est un son calculé, plus simple que celui d'un vrai piano.
 
-`src/core` contient un module par sujet : `partition.score` (lecture du MusicXML), `partition.practice` (le moteur qui
-avance et juge, sans horloge propre), `partition.pedagogy`, `partition.exercises`, `partition.engraving` (Verovio),
-`partition.midi`, `partition.synth`, `partition.library` et `partition.studio`, qui les réunit. `src/app` est la fenêtre,
-`ui` la page en TypeScript. Voir [docs/DEVELOPPEMENT.md](docs/DEVELOPPEMENT.md).
+## Contribuer
+
+Partition est écrite en C++23 avec modules, et son interface en TypeScript. Elle repose sur
+[WebFront](https://github.com/BareNative/WebFront) pour la fenêtre et sur [Verovio](https://www.verovio.org) pour dessiner les partitions ;
+[cppmcache](https://github.com/ambroise-leclerc/cppmcache) accélère les compilations s'il est installé. Le [guide de développement](docs/DEVELOPPEMENT.md) explique
+l'organisation du code, les tests et la façon de modifier l'interface.
 
 ## Licence
 
-Partition est un logiciel libre sous [licence CeCILL 2.1](LICENSE), compatible avec la GNU GPL. La
-[version anglaise](LICENSE.en) fait également foi.
-
-Ce qui vient d'ailleurs garde sa licence :
-
-- **Für Elise** : saisie par Stelios Samelis pour [Mutopia](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931),
-  domaine public.
-- **[Verovio](https://www.verovio.org)** : LGPL-3.0, téléchargé à la construction et lié statiquement. Si vous distribuez
-  l'application compilée, joignez sa licence et permettez de la relier avec une autre version de Verovio, par exemple en
-  donnant les sources.
-- **[WebFront](https://github.com/BareNative/WebFront)** : Apache-2.0 ou CeCILL-B, au choix.
+Partition est un logiciel libre sous [licence CeCILL 2.1](LICENSE), compatible avec la GNU GPL ([version anglaise](LICENSE.en)). Les bibliothèques et les
+partitions gardent leur propre licence : [en voici la liste](docs/SOURCES.md).

@@ -10,8 +10,8 @@
 
 int main(int argc, char** argv) {
     try {
-        webfront::NativeApp app{argc > 1 ? argv[1] : PARTITION_SOURCES};
-        const auto          studio = partition::app::connect(app, webfront::callers::anyone);   // a preview is not the proven view of the window; the server only listens to this Mac
+        webfront::NativeApp app{argc > 1 ? argv[1] : PARTITION_ASSETS "/.."};
+        const auto          studio = partition::app::connect(app, partition::app::paths(), webfront::callers::anyone);   // a preview is not the proven view of the window; the server only listens to this Mac
         app.bootstrap("developer");
         const auto automation = webfront::automation::enableAutomation(
             app, {.grants = {"create", "init", "install", "restore", "check", "build", "test", "preview", "embed", "bindings", "inspect", "interact"}});

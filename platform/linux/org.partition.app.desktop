@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Partition
+Comment=Apprendre le piano et en jouer, avec une partition qui suit ce que vous jouez
+Exec=Partition
+Icon=applications-multimedia
+Categories=AudioVideo;Audio;Education;Music;
+Terminal=false

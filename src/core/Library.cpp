@@ -3,7 +3,6 @@ module;
 
 #include <algorithm>
 #include <cctype>
-#include <cstdlib>
 #include <expected>
 #include <filereader.h>
 #include <filesystem>
@@ -11,6 +10,7 @@ module;
 #include <iterator>
 #include <pugixml.hpp>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -53,7 +53,28 @@ std::string slug(std::string_view name) {
     return out.empty() ? "partition" : out;
 }
 
+/// Written beside, then put in its place: a power cut leaves the former file, not half of the new one.
+bool write(const fs::path& path, std::string_view text) {
+    auto beside = path;
+    beside += ".tmp";
+    {
+        std::ofstream file(beside, std::ios::binary);
+        if (!(file << text) || !file.flush()) return false;
+    }
+    std::error_code error;
+    fs::rename(beside, path, error);
+    return !error;
+}
+
 }   // namespace
+
+std::expected<std::string, std::string> musicXmlOf(std::span<const unsigned char> bytes) {
+    const bool zipped = bytes.size() > 2 && bytes[0] == 'P' && bytes[1] == 'K';
+    auto       xml    = zipped ? unzip(bytes) : std::string(bytes.begin(), bytes.end());
+    if (xml.empty()) return std::unexpected("Cette archive ne contient pas de partition MusicXML.");
+    if (const auto document = readMusicXml(xml); !document) return std::unexpected(document.error());
+    return xml;
+}
 
 Library::Library(fs::path bundled, fs::path data) : bundled_(std::move(bundled)), data_(std::move(data)) { fs::create_directories(data_ / "scores"); }
 
@@ -84,17 +105,52 @@ std::expected<std::string, std::string> Library::read(std::string_view id) const
 }
 
 std::expected<std::string, std::string> Library::import(std::string_view fileName, std::span<const unsigned char> bytes) const {
-    const bool zipped = bytes.size() > 2 && bytes[0] == 'P' && bytes[1] == 'K';
-    const auto xml    = zipped ? unzip(bytes) : std::string(bytes.begin(), bytes.end());
-    if (xml.empty()) return std::unexpected("Cette archive ne contient pas de partition MusicXML.");
-    if (const auto document = readMusicXml(xml); !document) return std::unexpected(document.error());
+    const auto xml = musicXmlOf(bytes);
+    if (!xml) return xml;
     const auto  base = slug(fs::path(fileName).stem().string());
     std::string id   = base;
     for (int n = 2; fs::exists(bundled_ / (id + ".musicxml")) || fs::exists(data_ / "scores" / (id + ".musicxml")); ++n) id = base + "-" + std::to_string(n);
-    std::ofstream file(data_ / "scores" / (id + ".musicxml"), std::ios::binary);
-    if (!(file << xml)) return std::unexpected("La partition n'a pas pu être enregistrée.");
+    if (!write(data_ / "scores" / (id + ".musicxml"), *xml)) return std::unexpected("La partition n'a pas pu être enregistrée.");
     return id;
 }
+
+std::expected<std::string, std::string> Library::add(const CatalogueEntry& entry, std::span<const unsigned char> bytes) const {
+    if (slug(entry.id) != entry.id || fs::exists(bundled_ / (entry.id + ".musicxml"))) return std::unexpected("Nom de partition invalide.");
+    const auto xml = musicXmlOf(bytes);
+    if (!xml) return xml;
+    pugi::xml_document document;
+    document.load_buffer(xml->data(), xml->size(), pugi::parse_default | pugi::parse_doctype);
+    auto root = document.child("score-partwise");
+    // The order of these elements is part of the format: work, movement-number, movement-title, identification.
+    root.remove_child("movement-title");
+    root.remove_child("work");
+    root.prepend_child("work").append_child("work-title").text().set(entry.title.c_str());
+    auto who = root.child("identification");
+    if (!who) who = root.insert_child_after("identification", root.child("work"));
+    while (who.remove_child("creator")) {}
+    auto creator = who.prepend_child("creator");
+    creator.append_attribute("type") = "composer";
+    creator.text().set(entry.composer.c_str());
+    std::ostringstream text;
+    document.save(text, "", pugi::format_raw);
+    if (!write(data_ / "scores" / (entry.id + ".musicxml"), text.str())) return std::unexpected("La partition n'a pas pu être enregistrée.");
+    return entry.id;
+}
+
+std::expected<void, std::string> Library::remove(std::string_view id) const {
+    std::error_code error;
+    if (slug(id) != id || !fs::remove(data_ / "scores" / (std::string(id) + ".musicxml"), error)) return std::unexpected("Cette partition ne peut pas être retirée.");
+    return {};
+}
+
+std::string Library::last() const {
+    std::ifstream file(data_ / "last.txt");
+    std::string   line;
+    std::getline(file, line);
+    return line;
+}
+
+void Library::rememberLast(std::string_view opening) const { (void)write(data_ / "last.txt", opening); }
 
 std::vector<std::string> Library::journal() const {
     std::vector<std::string> lines;
@@ -105,11 +161,6 @@ std::vector<std::string> Library::journal() const {
 
 void Library::appendToJournal(std::string_view line) const {
     std::ofstream(journalFile(), std::ios::app) << line << '\n';
-}
-
-fs::path userDataDirectory() {
-    const char* home = std::getenv("HOME");
-    return fs::path(home != nullptr ? home : ".") / "Library" / "Application Support" / "Partition";
 }
 
 }   // namespace partition

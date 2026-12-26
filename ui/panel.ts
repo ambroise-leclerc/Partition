@@ -1,5 +1,5 @@
 // The side panel: the learning path, the pieces, the progress and the settings.
-import type {Devices, Piece, Progress, Score} from './bridge';
+import type {Devices, Progress, Score} from './bridge';
 import {h, percent, Segmented} from './dom';
 
 export const stageNames = ['Écouter', 'Main droite', 'Main gauche', 'Mains ensemble', 'En rythme à 60 %', 'En rythme à 80 %', 'Au tempo', 'Au tempo, sans aide'];
@@ -8,21 +8,16 @@ const stageAims = ['Le passage est joué pour vous : repérez la mélodie et la 
     'Plus vite, sans le nom des notes.', 'Au tempo de la partition.', 'La partition seule, comme sur un pupitre.'];
 const ratings = ['', 'À revoir', 'Fragile', 'Correct', 'Solide'];
 
-export interface Settings { zoom: number; continuous: boolean; french: boolean; full: boolean; onTimeWindow: number; countIn: boolean; accompany: boolean; repeats: boolean; progressive: boolean; autoStart: boolean }
+export interface Settings { zoom: number; continuous: boolean; french: boolean; full: boolean; onTimeWindow: number; countIn: boolean; accompany: boolean; repeats: boolean; progressive: boolean; autoStart: boolean; stretch: number }
 
 export interface PanelActions {
     practise(passage: number, stage: number): void;
     practiseBars(first: number, last: number): void;
-    open(id: string): void;
-    reading(clefs: number, level: number): void;
-    scale(key: string): void;
-    chords(): void;
-    import(file: File): void;
     change(settings: Partial<Settings>): void;
     output(id: number): void;
 }
 
-type Tab = 'path' | 'pieces' | 'progress' | 'settings';
+type Tab = 'path' | 'progress' | 'settings';
 
 export class Panel {
     readonly node: HTMLElement;
@@ -31,13 +26,12 @@ export class Panel {
     private tab: Tab = 'path';
     private score: Score | null = null;
     private progress: Progress | null = null;
-    private pieces: Piece[] = [];
     private devices: Devices | null = null;
     private opened = -1;     // the passage whose stages are listed
     private current = {passage: -1, stage: -1};
 
     constructor(private readonly actions: PanelActions, private readonly settings: () => Settings) {
-        const names: [Tab, string][] = [['path', 'Parcours'], ['pieces', 'Morceaux'], ['progress', 'Progrès'], ['settings', 'Réglages']];
+        const names: [Tab, string][] = [['path', 'Parcours'], ['progress', 'Progrès'], ['settings', 'Réglages']];
         const list = h('div', {class: 'tabs', role: 'tablist'}, ...names.map(([tab, text]) => {
             const button = h('button', {type: 'button', id: `tab-${tab}`, role: 'tab', onclick: () => { this.tab = tab; this.render(); }}, text);
             this.tabs.set(tab, button);
@@ -46,17 +40,16 @@ export class Panel {
         this.node = h('aside', {class: 'panel', 'aria-label': 'Travail'}, list, this.body);
     }
 
-    show(changes: {score?: Score; progress?: Progress; pieces?: Piece[]; devices?: Devices; current?: {passage: number; stage: number}}) {
+    show(changes: {score?: Score; progress?: Progress; devices?: Devices; current?: {passage: number; stage: number}}) {
         if (changes.score) { this.score = changes.score; this.opened = -1; }
         if (changes.progress) this.progress = changes.progress;
-        if (changes.pieces) this.pieces = changes.pieces;
         if (changes.devices) this.devices = changes.devices;
         if (changes.current) this.current = changes.current;
         this.render();
     }
     render() {
         for (const [tab, button] of this.tabs) button.setAttribute('aria-selected', String(tab === this.tab));
-        const top = this.body.scrollTop, content = {path: () => this.path(), pieces: () => this.piecesList(), progress: () => this.history(), settings: () => this.settingsForm()}[this.tab]();
+        const top = this.body.scrollTop, content = {path: () => this.path(), progress: () => this.history(), settings: () => this.settingsForm()}[this.tab]();
         this.body.replaceChildren(...content);
         this.body.scrollTop = top;
     }
@@ -101,26 +94,6 @@ export class Panel {
             h('button', {type: 'button', id: 'advised', class: 'primary', onclick: () => this.actions.practise(i, stage)}, 'Travailler ce passage'));
     }
 
-    // ----- the pieces -----------------------------------------------------------------------------------------------------
-
-    private piecesList(): Node[] {
-        const file = h('input', {type: 'file', accept: '.musicxml,.xml,.mxl', class: 'hidden', tabindex: '-1', onchange: () => { if (file.files?.[0]) this.actions.import(file.files[0]); }});
-        const choice = (text: string, detail: string, action: () => void, current = false) =>
-            h('button', {type: 'button', id: `open-${text.toLowerCase().replaceAll(' ', '-')}`, class: current ? 'choice current' : 'choice', onclick: action}, h('span', {}, text), h('small', {}, detail));
-        const levels = ['notes voisines', 'intervalles', 'altérations'];
-        const scales: [string, string][] = [['C', 'Do majeur'], ['G', 'Sol majeur'], ['D', 'Ré majeur'], ['A', 'La majeur'], ['E', 'Mi majeur'], ['a', 'La mineur'], ['e', 'Mi mineur'], ['d', 'Ré mineur']];
-        return [
-            h('h3', {}, 'Partitions'), ...this.pieces.map((p) => choice(p.title, p.composer || (p.imported ? 'importée' : ''), () => this.actions.open(p.id), p.id === this.score?.id)),
-            h('button', {type: 'button', class: 'secondary', onclick: () => file.click()}, 'Importer un fichier MusicXML'), file,
-            h('p', {class: 'legend'}, 'Formats .musicxml, .xml et .mxl. Les doigtés du fichier sont affichés.'),
-            h('h3', {}, 'Lecture de notes'), h('p', {class: 'legend'}, 'Une nouvelle ligne à chaque fois : huit mesures à déchiffrer.'),
-            ...[['Clé de sol', 0], ['Clé de fa', 1], ['Deux clés', 2]].map(([name, clef]) => h('div', {class: 'line'}, h('span', {}, name as string),
-                ...levels.map((level, i) => h('button', {type: 'button', id: `reading-${clef}-${i + 1}`, class: 'small', title: level, 'aria-label': `${name}, ${level}`, onclick: () => this.actions.reading(clef as number, i + 1)}, String(i + 1))))),
-            h('h3', {}, 'Gammes doigtées'), h('div', {class: 'grid'}, ...scales.map(([key, name]) => h('button', {type: 'button', id: `scale-${name.replace(' ', '-')}`, class: 'small', onclick: () => this.actions.scale(key)}, name))),
-            h('h3', {}, 'Pour Für Elise'), choice('Accords brisés de la main gauche', 'La mineur et mi majeur, le geste de tout le thème', () => this.actions.chords()),
-        ];
-    }
-
     // ----- the progress ---------------------------------------------------------------------------------------------------
 
     private history(): Node[] {
@@ -160,7 +133,7 @@ export class Panel {
         };
         const output = h('select', {id: 'output', onchange: () => this.actions.output(Number(output.value))},
             ...Array.from(d?.outputIds ?? [], (id, i) => h('option', {value: id, selected: d!.chosen === id}, d!.outputs[i])),
-            h('option', {value: 0, selected: d?.chosen === 0}, 'Ce Mac (piano de synthèse)'), h('option', {value: -1, selected: d?.chosen === -1}, 'Aucun son'));
+            h('option', {value: 0, selected: d?.chosen === 0}, 'Cet appareil (piano de synthèse)'), h('option', {value: -1, selected: d?.chosen === -1}, 'Aucun son'));
         return [
             h('h3', {}, 'Piano'), h('p', {class: 'legend'}, d?.inputs.length ? `L’application écoute : ${d.inputs.join(', ')}.` : 'Aucun piano n’est branché. Il sera reconnu dès que vous le brancherez.'),
             h('label', {class: 'field', for: 'output'}, h('span', {}, 'L’application joue sur'), output),
@@ -170,9 +143,10 @@ export class Panel {
             segmented('precision', 'Précision du rythme', s.onTimeWindow, [{value: .11, text: 'Souple'}, {value: .07, text: 'Normale'}, {value: .045, text: 'Stricte'}], (onTimeWindow) => this.actions.change({onTimeWindow})),
             h('h3', {}, 'Affichage'), segmented('layout', 'Partition', s.continuous ? 1 : 0, [{value: 0, text: 'En pages'}, {value: 1, text: 'En ligne'}], (v) => this.actions.change({continuous: v === 1})),
             segmented('size', 'Taille', s.zoom, [{value: .8, text: 'Petite'}, {value: 1, text: 'Moyenne'}, {value: 1.3, text: 'Grande'}], (zoom) => this.actions.change({zoom})),
+            segmented('stretch', 'Longueur des notes qui descendent', s.stretch, [{value: 1, text: 'Courte'}, {value: 1.4, text: 'Longue'}, {value: 2, text: 'Très longue'}], (stretch) => this.actions.change({stretch})),
             segmented('names', 'Noms des notes', s.french ? 1 : 0, [{value: 1, text: 'Do ré mi'}, {value: 0, text: 'C D E'}], (v) => this.actions.change({french: v === 1})),
             toggle('full', 'Clavier entier de 88 touches'),
-            h('h3', {}, 'Raccourcis'), h('dl', {class: 'keys'}, ...[['Espace', 'Lecture et pause'], ['← →', 'Mesure précédente, suivante'], ['Entrée', 'Revenir au début'], ['Q à M', 'Touches blanches depuis le do'], ['Z E  T Y U', 'Touches noires'], ['W X', 'Octave plus bas, plus haut']]
+            h('h3', {class: 'with-keys'}, 'Raccourcis'), h('dl', {class: 'keys'}, ...[['Espace', 'Lecture et pause'], ['← →', 'Mesure précédente, suivante'], ['Entrée', 'Revenir au début'], ['Q à M', 'Touches blanches depuis le do'], ['Z E  T Y U', 'Touches noires'], ['W X', 'Octave plus bas, plus haut']]
                 .flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
         ];
     }

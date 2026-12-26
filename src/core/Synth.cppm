@@ -1,4 +1,5 @@
-// partition.synth: the sounds of the Mac itself (its General MIDI synthesiser): the metronome, and a piano when none is plugged in.
+// partition.synth: the sounds of the device itself: the metronome, and a piano when none is plugged in. The Mac has a General
+// MIDI synthesiser (SynthMac.cpp); elsewhere partition.tone makes the sound (SynthDevice.cpp).
 module;
 
 #include <memory>

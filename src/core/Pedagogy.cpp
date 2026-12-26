@@ -4,14 +4,18 @@ module;
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <ctime>
 #include <format>
+#include <locale>
 #include <optional>
 #include <ranges>
+#include <sstream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -31,8 +35,14 @@ constexpr std::array reviewDays{1, 3, 7, 14, 30};   // the first review after a 
 
 template <typename T>
 bool read(std::string_view text, T& value) {
-    const auto [end, problem] = std::from_chars(text.data(), text.data() + text.size(), value);
-    return problem == std::errc{} && end == text.data() + text.size();
+    if constexpr (std::is_floating_point_v<T>) {      // from_chars only reads them since iOS 26
+        std::istringstream in{std::string(text)};
+        in.imbue(std::locale::classic());
+        return in >> std::noskipws >> value && in.peek() == std::istringstream::traits_type::eof();
+    } else {
+        const auto [end, problem] = std::from_chars(text.data(), text.data() + text.size(), value);
+        return problem == std::errc{} && end == text.data() + text.size();
+    }
 }
 
 std::vector<std::string_view> split(std::string_view text, char separator) {
@@ -258,8 +268,13 @@ Conclusion Progress::conclude(const Run& run) const {
 std::int64_t dayOf(std::int64_t time) {
     const std::time_t moment = static_cast<std::time_t>(time);
     std::tm           local{};
+#if defined(_WIN32)
+    localtime_s(&local, &moment);
+#else
     localtime_r(&moment, &local);
-    return (time + local.tm_gmtoff) / 86400;
+#endif
+    const std::chrono::year_month_day today{std::chrono::year(local.tm_year + 1900), std::chrono::month(static_cast<unsigned>(local.tm_mon) + 1), std::chrono::day(static_cast<unsigned>(local.tm_mday))};
+    return std::chrono::sys_days(today).time_since_epoch().count();
 }
 
 }   // namespace partition

@@ -21,7 +21,7 @@ export interface Score {
 export interface Timeline {
     at: Numbers; duration: Numbers; pitch: Numbers; hand: Numbers; note: Numbers; bar: Numbers; mine: Numbers;
     visitBar: Numbers; visitAt: Numbers; visitLength: Numbers; beatAt: Numbers; beatStrong: Numbers;
-    length: number; start: number; tempo: number;
+    length: number; start: number; tempo: number; tempoAt: Numbers; tempoValue: Numbers;
 }
 export interface Request {
     first: number; last: number; mode: number; right: boolean; left: boolean; speed: number; loop: boolean; metronome: boolean; accompany: boolean; countIn: boolean;
@@ -46,7 +46,7 @@ const named = <T>(...keys: (keyof T)[]) => (values: any) => Object.fromEntries(k
 const toPiece = named<Piece>('id', 'title', 'composer', 'imported');
 const toScore = named<Score>('id', 'title', 'composer', 'source', 'fifths', 'noteId', 'notePitch', 'noteStep', 'noteOctave', 'noteAlter', 'noteHand', 'noteOnset', 'noteBar',
     'noteFinger', 'barNumber', 'barMark', 'barStart', 'barLength', 'clefStaff', 'clefAt', 'clefSign', 'clefLine', 'clefOctave');
-const toTimeline = named<Timeline>('at', 'duration', 'pitch', 'hand', 'note', 'bar', 'mine', 'visitBar', 'visitAt', 'visitLength', 'beatAt', 'beatStrong', 'length', 'start', 'tempo');
+const toTimeline = named<Timeline>('at', 'duration', 'pitch', 'hand', 'note', 'bar', 'mine', 'visitBar', 'visitAt', 'visitLength', 'beatAt', 'beatStrong', 'length', 'start', 'tempo', 'tempoAt', 'tempoValue');
 const requestKeys: (keyof Request)[] = ['first', 'last', 'mode', 'right', 'left', 'speed', 'loop', 'metronome', 'accompany', 'countIn', 'repeats', 'progressive', 'stage', 'onTimeWindow', 'autoStart'];
 const toRequest = named<Request>(...requestKeys);
 const toProgress = named<Progress>('first', 'last', 'validated', 'streak', 'streakAt', 'lastDay', 'dueDay', 'seen', 'best', 'part', 'stages', 'adviceReason', 'advicePassage', 'adviceStage',
@@ -73,10 +73,14 @@ const as = async <T>(convert: (values: any) => T, answer: Promise<any>) => { con
 export const studio = {
     pieces: async () => ((await call<any[]>('pieces')) ?? []).map(toPiece),
     open: (id: string) => as(toScore, call('open', id)),
+    openLast: () => as(toScore, call('openLast')),
     openReading: (clefs: number, level: number, seed: number) => as(toScore, call('openReading', clefs, level, seed)),
     openScale: (key: string) => as(toScore, call('openScale', key)),
     openBrokenChords: () => as(toScore, call('openBrokenChords')),
     import: (name: string, bytes: Uint8Array) => call<string>('import', name, bytes),
+    catalogue: () => call<string>('catalogue'),
+    add: (id: string, title: string, composer: string, bytes: Uint8Array) => call<string>('add', [id, title, composer], bytes),
+    remove: (id: string) => call('remove', id),
     engrave: (width: number, zoom: number, continuous: boolean) => call<string>('engrave', width, zoom, continuous),
     prepare: (request: Request) => as(toTimeline, call('prepare', requestKeys.map((key) => request[key]))),
     play: () => call('play'),

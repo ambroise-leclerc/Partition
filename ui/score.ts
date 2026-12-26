@@ -5,6 +5,7 @@ import {bottomLine, height, Mode, spellings, Verdict, type Spelling} from './mus
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const space = 180;          // between two lines of a staff, in units of the drawing
 const headWidth = 212;
+const holdTime = 350;       // milliseconds that a finger stays before it chooses bars
 
 interface Bar { left: number; right: number; system: number; ticks: number[]; xs: number[] }
 interface System { top: number; bottom: number; left: number; right: number; staves: number[] }   // staves: y of each bottom line
@@ -51,19 +52,33 @@ export class ScoreSheet {
         this.head.className = 'playhead';
         view.append(this.sheet);
         view.addEventListener('wheel', () => { this.follow = false; }, {passive: true});
-        this.sheet.addEventListener('pointerdown', (e) => { this.dragFrom = this.barAt(e); });
-        this.sheet.addEventListener('pointermove', (e) => { if (e.buttons && this.dragFrom >= 0) this.shade(this.dragFrom, this.barAt(e)); });
+        // A mouse chooses bars by dragging. A finger scrolls: it chooses them when it stays in place first.
+        let waiting = 0, start: PointerEvent | null = null;
+        const forget = () => { clearTimeout(waiting); this.dragFrom = -1; start = null; };
+        this.sheet.addEventListener('pointerdown', (e) => {
+            forget();
+            start = e;
+            if (e.pointerType === 'mouse') this.dragFrom = this.barAt(e);
+            else waiting = window.setTimeout(() => { this.dragFrom = this.barAt(e); if (this.dragFrom >= 0) this.shade(this.dragFrom, this.dragFrom); }, holdTime);
+        });
+        this.sheet.addEventListener('pointermove', (e) => {
+            if (this.dragFrom < 0) { if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 8) clearTimeout(waiting); return; }
+            if (e.buttons) this.shade(this.dragFrom, this.barAt(e));
+        });
+        this.sheet.addEventListener('touchmove', (e) => { if (this.dragFrom >= 0) e.preventDefault(); else this.follow = false; }, {passive: false});
+        this.sheet.addEventListener('contextmenu', (e) => { if (this.dragFrom >= 0) e.preventDefault(); });
+        this.sheet.addEventListener('pointercancel', () => { forget(); this.shadeSelection(); });
         this.sheet.addEventListener('pointerup', (e) => {
-            const from = this.dragFrom, to = this.barAt(e);
-            this.dragFrom = -1;
+            const held = this.dragFrom >= 0 && e.pointerType !== 'mouse', to = this.barAt(e), from = this.dragFrom >= 0 ? this.dragFrom : start ? to : -1;
+            forget();
             if (from < 0 || to < 0) return;
-            if (from !== to) this.onSelect(Math.min(from, to), Math.max(from, to));
+            if (from !== to || held) this.onSelect(Math.min(from, to), Math.max(from, to));
             else this.seekTo(to, this.unitsOf(e)[0]);
         });
     }
 
     async engrave(score: Score, zoom: number, continuous: boolean) {
-        const svg = await studio.engrave(Math.max(500, this.view.clientWidth - 48), zoom, continuous);
+        const svg = await studio.engrave(Math.max(300, this.view.clientWidth - (this.view.clientWidth < 700 ? 8 : 48)), zoom, continuous);
         if (svg === undefined) return;
         if (this.score?.id !== score.id || this.score !== score) this.spell = spellings(score);
         this.score = score;

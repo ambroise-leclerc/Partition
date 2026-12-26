@@ -13,6 +13,8 @@ module;
 
 export module partition.studio;
 
+import partition.library;
+
 export namespace partition {
 
 struct PieceView {
@@ -36,6 +38,8 @@ struct TimelineView {
     std::vector<int> visitBar, visitAt, visitLength, beatAt, beatStrong;
     int              length{}, start{};
     double           tempo{};   // quarters a minute at the start, at full speed
+    std::vector<int>    tempoAt;      // where the tempo is set, the first time at 0
+    std::vector<double> tempoValue;   // and to how many quarters a minute, at full speed
 };
 
 /// How to practise: what the page asks for.
@@ -88,7 +92,7 @@ struct DevicesView {
     std::vector<std::string> inputs;
     std::vector<int>         outputIds;
     std::vector<std::string> outputs;
-    int                      chosen{};   // 0: the sounds of the Mac, -1: silence, else the id of an instrument
+    int                      chosen{};   // 0: the sounds of this device, -1: silence, else the id of an instrument
 };
 
 /// What the page listens to. Called from any thread, never after the studio is destroyed.
@@ -105,6 +109,7 @@ struct Listeners {
 struct Paths {
     std::filesystem::path scores;    // the bundled scores
     std::filesystem::path engraving; // Verovio's data
+    std::filesystem::path catalogue; // the list of the scores that can be downloaded (tools/catalogue.py)
     std::filesystem::path data;      // the user's folder
     bool                  silent{};  // no sound at all: tests
     std::string           instrument;   // the only one to listen to and play on, by its name; empty: all
@@ -120,10 +125,15 @@ public:
 
     [[nodiscard]] std::vector<PieceView> pieces() const;
     ScoreView                            open(const std::string& id);
+    /// The score that was open when the application closed, else the first of the library. An exercise counts.
+    ScoreView                            openLast();
     ScoreView                            openReading(int clefs, int level, unsigned seed);   // clefs: 0 treble, 1 bass, 2 both
     ScoreView                            openScale(const std::string& key);
     ScoreView                            openBrokenChords();
     std::string                          import(const std::string& fileName, std::span<const unsigned char> bytes);
+    [[nodiscard]] std::string            catalogue() const;   // as JSON; the page searches in it
+    std::string                          add(const CatalogueEntry& entry, std::span<const unsigned char> bytes);
+    void                                 remove(const std::string& id);
     std::string                          engrave(double width, double zoom, bool continuous);
 
     TimelineView prepare(const Request& request);

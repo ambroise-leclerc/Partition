@@ -146,7 +146,7 @@ export class Panel {
             segmented('stretch', 'Longueur des notes qui descendent', s.stretch, [{value: 1, text: 'Courte'}, {value: 1.4, text: 'Longue'}, {value: 2, text: 'Très longue'}], (stretch) => this.actions.change({stretch})),
             segmented('names', 'Noms des notes', s.french ? 1 : 0, [{value: 1, text: 'Do ré mi'}, {value: 0, text: 'C D E'}], (v) => this.actions.change({french: v === 1})),
             toggle('full', 'Clavier entier de 88 touches'),
-            h('h3', {class: 'with-keys'}, 'Raccourcis'), h('dl', {class: 'keys'}, ...[['Espace', 'Lecture et pause'], ['← →', 'Mesure précédente, suivante'], ['Entrée', 'Revenir au début'], ['Q à M', 'Touches blanches depuis le do'], ['Z E  T Y U', 'Touches noires'], ['W X', 'Octave plus bas, plus haut']]
+            h('h3', {class: 'with-keys'}, 'Raccourcis'), h('dl', {class: 'shortcuts'}, ...[['Espace', 'Lecture et pause'], ['← →', 'Mesure précédente, suivante'], ['Entrée', 'Revenir au début'], ['Q à M', 'Touches blanches depuis le do'], ['Z E  T Y U', 'Touches noires'], ['W X', 'Octave plus bas, plus haut']]
                 .flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
         ];
     }

@@ -40,6 +40,7 @@ std::string Engraver::render(const Layout& layout) {
     impl_->toolkit.SetOptions(std::format(
         R"({{"scale":{},"pageWidth":{},"pageHeight":60000,"adjustPageHeight":true,"adjustPageWidth":{},"breaks":"{}","header":"none","footer":"none",)"
         R"("pageMarginLeft":30,"pageMarginRight":30,"pageMarginTop":60,"pageMarginBottom":60,"spacingSystem":10,"spacingStaff":10,)"
+        R"("svgAdditionalAttribute":["note@dur","note@dots","note@grace","chord@dur","chord@dots","rest@dur","rest@dots","clef@shape","clef@line","clef@dis","meterSig@count","meterSig@unit","meterSig@sym","accid@accid","artic@artic","hairpin@form","pedal@dir","octave@dis","octave@dis.place","barLine@form","tuplet@num","dynam@val"],)"
         R"("spacingNonLinear":0.55,"spacingLinear":0.32,"justifyVertically":false,"minLastJustification":0.5,"svgViewBox":false,"svgRemoveXlink":true,"xmlIdSeed":7}})",
         scale, width, layout.continuous, layout.continuous ? "none" : "auto"));
     if (!impl_->loaded) {

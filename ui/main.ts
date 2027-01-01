@@ -192,7 +192,7 @@ async function practiseBars(first: number, last: number) {
 
 /// The staves are smaller on a telephone: two bars a line at least when it stands, both staves in sight when it lies.
 const zoom = () => settings.zoom * Math.min(scoreView.clientWidth < 700 ? .74 : 1, Math.max(.5, scoreView.clientHeight / 230));
-async function engrave() { if (score) { await sheet.engrave(score, zoom(), settings.continuous); if (line) sheet.setTimeline(line); } }
+async function engrave() { if (score) { sheet.french = settings.french; await sheet.engrave(score, zoom(), settings.continuous); if (line) sheet.setTimeline(line); } }
 
 async function openPiece(opening: Promise<Score | undefined>) {
     const opened = await opening;
@@ -205,6 +205,7 @@ async function openPiece(opening: Promise<Score | undefined>) {
     library.show({current: opened.id});
     document.title = `${opened.title} · Partition`;
     cascade.setScore(opened);
+    sheet.french = settings.french;
     await sheet.engrave(opened, zoom(), settings.continuous);
     request = {...request, ...fromSettings(), first: 0, last: opened.barNumber.length - 1, stage: -1};
     await prepare();

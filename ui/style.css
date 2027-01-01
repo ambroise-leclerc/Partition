@@ -75,6 +75,29 @@ select { height: 36px; background: var(--lifted); border: 0; border-radius: 10px
 .sheet { position: relative; width: max-content; margin: 0 auto; padding-bottom: 240px; }
 .continuous .sheet { margin: 0; padding: 0 60vw 0 0; }
 .sheet > svg { display: block; }
+.sheet use { pointer-events: bounding-box; }      /* the hollow of a sign is part of it */
+.sheet { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.tip { position: fixed; z-index: 50; width: max-content; max-width: min(328px, calc(100vw - 16px)); transform-origin: top left; padding: 10px 13px; border-radius: 11px; background: var(--raised); color: var(--ink); box-shadow: 0 10px 30px rgb(0 0 0 / 35%), 0 0 0 1px var(--line); pointer-events: none; }
+.tip header { display: flex; align-items: center; gap: 10px; }
+.tip strong { font-size: 15px; }
+.tip p { margin: 5px 0 0; white-space: pre-line; font-size: 13px; }
+.tip .printed { flex: none; box-sizing: content-box; padding: 5px 8px; border-radius: 7px; background: var(--paper); color: var(--print); fill: currentColor; }
+.tip figure { margin: 10px 0 0; }
+.tip figcaption { margin-bottom: 4px; color: var(--soft); font-size: 11px; }
+.tip .figure { display: block; max-width: 100%; height: auto; fill: var(--ink); font-size: 11px; }
+.tip .figure .sound { fill: var(--right); }
+.tip .figure .left-over { fill: var(--right); opacity: .25; }
+.tip .figure .other { fill: var(--lifted); }
+.tip .figure .on-sound { fill: #0c1016; font-weight: 700; }
+.tip .figure .faint { fill: var(--soft); }
+.tip .figure .strong { font-weight: 700; }
+.tip .figure .axis { fill: none; stroke: var(--soft); stroke-width: 1; }
+.tip .figure .white { fill: #f4f1ea; stroke: #555; }
+.tip .figure .black { fill: #1d2027; }
+.tip .figure .marked { fill: var(--right); }
+.tip .chips { font-size: 12px; line-height: 2; }
+.tip .chips b { padding: 2px 7px; border-radius: 6px; background: var(--lifted); }
+.tip-halo { position: absolute; border-radius: 6px; background: rgb(122 34 48 / 14%); box-shadow: 0 0 0 1.500px rgb(122 34 48 / 45%); pointer-events: none; }
 .sheet .overlay { position: absolute; inset: 0 auto auto 0; pointer-events: none; overflow: visible; }
 .sheet path, .sheet polygon, .sheet polyline, .sheet rect, .sheet ellipse { stroke: currentColor; }
 .sheet .placeholder { visibility: hidden; }
@@ -205,9 +228,9 @@ ol { list-style: none; margin: 0; padding: 0; }
 .toggle { display: flex; gap: 9px; align-items: start; }
 .toggle input { margin: 3px 0 0; accent-color: var(--paper); }
 .toggle small { display: block; }
-.keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
-.keys dt { color: var(--ink); }
-.keys dd { margin: 0; color: var(--soft); }
+.shortcuts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
+.shortcuts dt { color: var(--ink); }
+.shortcuts dd { margin: 0; color: var(--soft); }
 figure { margin: 0; }
 .chart { width: 100%; display: block; }
 .chart text { fill: var(--soft); font-size: 10px; }
@@ -369,7 +392,7 @@ th { color: var(--soft); font-weight: 500; }
     .timeline { display: none; }
 }
 @media (pointer: coarse) {
-    .with-keys, .keys { display: none; }
+    .with-keys, .shortcuts { display: none; }
     .filter { padding-block: 9px; }
     .icon-button, .round { min-width: 40px; min-height: 40px; }
     input[type=range] { height: 28px; }

@@ -28,6 +28,10 @@ Il n'y a pas de bouton à chercher : **jouez la première note, le morceau comme
 Vous pouvez travailler une main pendant que l'application joue l'autre, choisir quelques mesures en glissant sur la partition, les
 répéter en boucle et laisser le tempo monter à mesure que vous progressez.
 
+**Un signe vous échappe ?** Laissez la souris un instant dessus, ou gardez le doigt posé : une infobulle explique, pour un débutant, ce que
+c’est et comment le jouer, souvent avec un dessin. Cela vaut pour les signes (trille, armure, liaisons…) comme pour les mentions en italien, en
+français ou en allemand (« smorzando », « cédez »…).
+
 Si vous ne savez pas par où commencer, suivez le **parcours**. Il découpe le morceau en passages d'environ quatre mesures, chacun
 en huit étapes : écouter, main droite, main gauche, les deux, puis de plus en plus vite et avec de moins en moins d'aide. Les passages acquis
 reviennent quelques jours plus tard, pour ne pas les oublier. Après chaque essai, un bilan montre les mesures à reprendre.

@@ -116,7 +116,7 @@ namespace partition::app {
     webfront::WebFrontConfig config{.window = {.title = "Partition", .width = 1440, .height = 900, .minimumWidth = 360, .minimumHeight = 480, .rememberAs = "partition"}};
     config.contentPolicy.contentSecurityPolicy =
         "default-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:* https://raw.githubusercontent.com https://cdn.jsdelivr.net; "
-        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'";
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'";
     return config;
 }
 

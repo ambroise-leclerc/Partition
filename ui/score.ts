@@ -1,6 +1,7 @@
 // The score: Verovio's drawing, and over it the playhead, the verdicts and the notes that are being played.
 import {studio, type Judgements, type Score, type Timeline} from './bridge';
 import {bottomLine, height, Mode, spellings, Verdict, type Spelling} from './music';
+import {Tips} from './tips';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const space = 180;          // between two lines of a staff, in units of the drawing
@@ -21,7 +22,9 @@ const element = <K extends keyof SVGElementTagNameMap>(name: K, attributes: Reco
 export class ScoreSheet {
     onSeek: (tick: number) => void = () => {};
     onSelect: (first: number, last: number) => void = () => {};
+    french = true;                        // the names of the notes in the explanations
 
+    private readonly tips: Tips;
     private readonly sheet = document.createElement('div');
     private readonly head = document.createElement('div');
     private overlay: SVGSVGElement | null = null;
@@ -51,24 +54,37 @@ export class ScoreSheet {
         this.sheet.className = 'sheet';
         this.head.className = 'playhead';
         view.append(this.sheet);
+        this.tips = new Tips(this.sheet, view, () => this.score && {score: this.score, french: this.french});
         view.addEventListener('wheel', () => { this.follow = false; }, {passive: true});
-        // A mouse chooses bars by dragging. A finger scrolls: it chooses them when it stays in place first.
-        let waiting = 0, start: PointerEvent | null = null;
-        const forget = () => { clearTimeout(waiting); this.dragFrom = -1; start = null; };
+        // A mouse chooses bars by dragging. A finger scrolls: when it stays in place first, it gets the explanation of the sign
+        // under it, or chooses the bar where there is none; dragging from there chooses bars in both cases.
+        let waiting = 0, start: PointerEvent | null = null, explaining = false;
+        const moved = (e: PointerEvent) => start ? Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) : 0;
+        const forget = () => { clearTimeout(waiting); this.dragFrom = -1; start = null; explaining = false; };
         this.sheet.addEventListener('pointerdown', (e) => {
             forget();
             start = e;
             if (e.pointerType === 'mouse') this.dragFrom = this.barAt(e);
-            else waiting = window.setTimeout(() => { this.dragFrom = this.barAt(e); if (this.dragFrom >= 0) this.shade(this.dragFrom, this.dragFrom); }, holdTime);
+            else waiting = window.setTimeout(() => {
+                this.dragFrom = this.barAt(e);
+                explaining = this.tips.show(e.clientX, e.clientY, true);
+                if (!explaining && this.dragFrom >= 0) this.shade(this.dragFrom, this.dragFrom);
+            }, holdTime);
         });
         this.sheet.addEventListener('pointermove', (e) => {
-            if (this.dragFrom < 0) { if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) > 8) clearTimeout(waiting); return; }
+            if (this.dragFrom < 0) { if (moved(e) > 8) clearTimeout(waiting); return; }
+            if (explaining) {
+                if (moved(e) <= 12) return;
+                explaining = false;
+                this.tips.hide();
+            }
             if (e.buttons) this.shade(this.dragFrom, this.barAt(e));
         });
         this.sheet.addEventListener('touchmove', (e) => { if (this.dragFrom >= 0) e.preventDefault(); else this.follow = false; }, {passive: false});
-        this.sheet.addEventListener('contextmenu', (e) => { if (this.dragFrom >= 0) e.preventDefault(); });
+        this.sheet.addEventListener('contextmenu', (e) => { if (this.dragFrom >= 0 || explaining) e.preventDefault(); });
         this.sheet.addEventListener('pointercancel', () => { forget(); this.shadeSelection(); });
         this.sheet.addEventListener('pointerup', (e) => {
+            if (explaining) return forget();      // the bubble stays until the next touch
             const held = this.dragFrom >= 0 && e.pointerType !== 'mouse', to = this.barAt(e), from = this.dragFrom >= 0 ? this.dragFrom : start ? to : -1;
             forget();
             if (from < 0 || to < 0) return;
@@ -83,6 +99,7 @@ export class ScoreSheet {
         if (this.score?.id !== score.id || this.score !== score) this.spell = spellings(score);
         this.score = score;
         this.continuous = continuous;
+        this.tips.hide();
         this.sheet.innerHTML = svg;   // made by our own C++ from the file; the policy of the page runs no script from it
         this.read();
         this.view.classList.toggle('continuous', continuous);
